@@ -66,3 +66,17 @@ Both `synth-contact` and `synth-clapper` accept `--normalization peak|none` (def
 Added `tools/prepare_scale_cases.py` to generate geometrically similar round-bell fixtures at 0.2/0.5/1/2 linear scale, and `tools/compare_scale_audio.py` to summarize WAV peak/RMS/sum-of-squares alongside energy-transfer, modal-band and per-mode CSV metadata. Detailed usage and comparison constraints are in `research/scale_audio_audit/README.md`.
 
 Verification: GCC 14.2 / C++17 Release `bell` build passed; `wav_writer_contract`, `clapper_scale_energy_audit`, `physical_modal_selection_contract` and `multifidelity_pipeline_contract` passed (4/4). Both CLI help pages expose `--normalization`. The full four-scale adaptive FEM audio sweep was attempted but exceeded the available execution window; no new physical scale-comparison result is claimed. Windows/MSYS2 and full CTest remain open.
+
+
+## Stage 20 — modal spectral quality and scale-coupling audit (2026-11-12)
+
+Detailed evidence, tables, limitations and reproduction details are in
+[`MODAL_SPECTRAL_QUALITY_AUDIT_STAGE20.md`](MODAL_SPECTRAL_QUALITY_AUDIT_STAGE20.md).
+
+- The Stage 19 scale recipe omitted a geometrically scaled `--pivot-z`. At scale 0.2 this caused initial clapper/bell interference and a zero-time impact. The scale-audit README now documents the corrected pivot positions for the retained reference geometry.
+- Corrected coarse four-scale runs (31 mesh nodes, 32 returned modes) transferred 34.73%, 40.01%, 44.31% and 48.76% of initial clapper energy at scales 0.2, 0.5, 1 and 2. Energy drift stayed below 5.3e-5. These are provisional, single-geometry results, not optimizer calibration.
+- All four runs had incomplete spectral coverage; the largest-scale run represented modes only to about 624 Hz.
+- Ten near-degenerate pairs in the circular-bell consistent-mass probe retained a minimum rank-2 principal overlap of 0.999999963871, while an individual-vector overlap fell as low as 0.761178. Subspace identity, not individual eigenvector correlation, is the correct gate for these pairs.
+- The 61-geometry round-bell mesh audit completed without solver failures; worst maximum frequency change reduced from 1.57367% (41→51 nodes) to 0.344881% (71→81).
+- Seventeen selected modal/FEM/acoustic contracts passed. The full all-target build and full CTest suite remain incomplete; Windows/MSYS2 and calibrated acoustic validation remain open.
+- Modal shape/family purity remains **not evaluated / not calibrated**. No optimizer scoring or production mode-rejection behavior was changed.

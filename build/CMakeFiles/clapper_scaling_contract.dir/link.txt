@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\clapper_scaling_contract.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\clapper_scaling_contract.dir/objects.a @CMakeFiles\clapper_scaling_contract.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\clapper_scaling_contract.dir/objects.a -Wl,--no-whole-archive -o clapper_scaling_contract.exe -Wl,--out-implib,libclapper_scaling_contract.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\clapper_scaling_contract.dir\linkLibs.rsp

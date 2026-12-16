@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\finite_distance_real_fem_contract.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\finite_distance_real_fem_contract.dir/objects.a @CMakeFiles\finite_distance_real_fem_contract.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\finite_distance_real_fem_contract.dir/objects.a -Wl,--no-whole-archive -o finite_distance_real_fem_contract.exe -Wl,--out-implib,libfinite_distance_real_fem_contract.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\finite_distance_real_fem_contract.dir\linkLibs.rsp

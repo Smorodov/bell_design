@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\profile_spline_convergence.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\profile_spline_convergence.dir/objects.a @CMakeFiles\profile_spline_convergence.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\profile_spline_convergence.dir/objects.a -Wl,--no-whole-archive -o profile_spline_convergence.exe -Wl,--out-implib,libprofile_spline_convergence.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\profile_spline_convergence.dir\linkLibs.rsp

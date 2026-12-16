@@ -1,3 +1,10 @@
+## [1.2.185] — Stage 20 audit checkpoint (2026-11-12)
+
+- Added modal spectral quality audit with near-degenerate subspace evidence and 61-geometry mesh-refinement results.
+- Corrected the scale-audit instructions: the clapper pivot offset must scale with bell geometry; documented reference-profile pivot positions.
+- Added compact four-scale energy-transfer results. Modal purity remains uncalibrated; no optimizer score or production rejection rule changed.
+- Verification: selected 17/17 CTest contracts passed; full all-target build/full CTest and Windows/MSYS2 validation remain open.
+
 # Changelog
 
 ## 1.2.184 — Stage 18 (2026-11-11)

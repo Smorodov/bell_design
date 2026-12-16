@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\directional_radiation_equivalence.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\directional_radiation_equivalence.dir/objects.a @CMakeFiles\directional_radiation_equivalence.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\directional_radiation_equivalence.dir/objects.a -Wl,--no-whole-archive -o directional_radiation_equivalence.exe -Wl,--out-implib,libdirectional_radiation_equivalence.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\directional_radiation_equivalence.dir\linkLibs.rsp

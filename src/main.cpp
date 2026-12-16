@@ -2,6 +2,7 @@
 #include "commands/synthesize.hpp"
 #include "commands/synthesize_geometry.hpp"
 #include "commands/synthesize_contact.hpp"
+#include "commands/export_wrl.hpp"
 
 #include <iostream>
 #include <string>
@@ -23,6 +24,7 @@ void print_help() {
         << "BellOptimizer " << BELL_VERSION << "\n\n"
         << "Usage:\n"
         << "  bell optimize [--solver=ccx|internal] [--workdir <dir>] [--evolution <file>] [--targets <file>]\n"
+        << "  bell export-wrl [geometry.json] [--output bell.wrl] [--max-polygons 200000]\n"
         << "  bell synth [file.dat]\n  bell synth-geometry [geometry.json] [--ellipticity q] [--output file.wav]\n  bell synth-contact [geometry.json] [--output file.wav] [--strike-azimuth-deg deg] [--listener-polar-deg deg] [--listener-azimuth-deg deg]\n  bell synth-clapper [geometry.json] [--output file.wav] [--tip-radius m] [--tip-length m] [--initial-angular-velocity rad/s]\n"
         << "  bell --help\n"
         << "  bell --version\n"
@@ -91,6 +93,9 @@ int main(int argc, char** argv) {
 
     if (command == "optimize") {
         return command_optimize(argc - 1, argv + 1);
+    }
+    if (command == "export-wrl") {
+        return command_export_wrl(argc - 1, argv + 1);
     }
     if (command == "synth-geometry" || command == "synthesize-geometry") {
         return command_synthesize_geometry(argc - 1, argv + 1);

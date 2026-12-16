@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\physical_modal_selection_contract.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\physical_modal_selection_contract.dir/objects.a @CMakeFiles\physical_modal_selection_contract.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\physical_modal_selection_contract.dir/objects.a -Wl,--no-whole-archive -o physical_modal_selection_contract.exe -Wl,--out-implib,libphysical_modal_selection_contract.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\physical_modal_selection_contract.dir\linkLibs.rsp

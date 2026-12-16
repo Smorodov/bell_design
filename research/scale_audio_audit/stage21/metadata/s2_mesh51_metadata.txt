@@ -1,0 +1,66 @@
+BellOptimizer internal clapper physical-pendulum synthesis
+Geometry: /mnt/data/belloptimizer_stage21_attempt/extracted/BellOptimizer-1.2.185/research/scale_audio_audit/cases/geometry_2.json
+Mesh nodes: 51
+Modes used: 200
+Adaptive modal solves: 4
+Modal request at final solve: 192
+Maximum returned modal frequency Hz: 3236.42
+Maximum available modal frequency Hz: 3236.42
+Requested synthesis ceiling Hz: 20000
+Synthesis band covered: no
+Clapper mass kg: 40
+Pivot r,z m: 0, 0.0323426
+COM length m: 0.92
+Tip centre length m: 1.04
+Tip radius m: 0.07
+Pivot inertia kg m2: 33.856
+Initial angle deg: 0
+Initial angular velocity rad/s: 2.26274
+Tip steel E Pa: 2e+11
+Tip Poisson ratio: 0.29
+Effective Hertz modulus Pa: 1.17675e+10
+Hertz stiffness N/m^1.5: 4.1512e+09
+Contact law: spherical Hertz, locally flat wall approximation; no contact damping/plasticity
+Strike azimuth deg: 0
+First contact s: 0.0810231
+Separation s: 0.0830652
+Contact duration s: 0.00204212
+Peak contact force N: 124004
+First contact surface point r,z m: 0.243554, 1.01349
+Strike height fraction (0=top, 1=mouth): 0.690274
+Strike height in requested typical band 0.50..0.70: yes
+Initial clapper energy J: 86.6714
+Bell modal energy at separation J: 37.7986
+Clapper energy at separation J: 48.8772
+Bell energy transfer fraction: 0.436114
+Total energy at separation J: 86.6758
+Raw acoustic peak proxy: 364.205
+Raw acoustic RMS proxy: 29.7893
+Peak normalization gain: 1
+Conservative energy relative drift: 5.37704e-05
+Material preset: bell_bronze_reference
+Material preset description: Current BellOptimizer production reference bronze; not a historical alloy certification.
+Material damping source: Literature reference: mean modal material damping zeta=0.9e-4; converted to loss factor eta~=2*zeta. Roozen-Kroon (1992), DOI 10.6100/IR373470. Not alloy-batch calibration.
+Decay model: fixed-t60
+Fixed T60 s: 5
+Structural loss factor eta: 0.000180
+Loss factor source: Literature reference: mean modal material damping zeta=0.9e-4; converted to loss factor eta~=2*zeta. Roozen-Kroon (1992), DOI 10.6100/IR373470. Not alloy-batch calibration.
+Per-mode decay alpha and T60 are recorded in modal audit CSV
+Listener polar/azimuth deg: 30, 0
+Output channels: 1 (mono)
+Listener distance m: 3
+Ear spacing m: 0.18
+Head yaw deg: 0
+Ear azimuth deg: -3.43363, 3.43363
+Ear polar deg (geometric): 30.0446, 30.0446
+Ear angular separation deg: 3.43672
+Ear propagation offsets s (relative to centre): 3.93497e-06, 3.93497e-06
+Sample rate Hz: 48000
+Output normalization: none (float32 raw proxy level; not calibrated SPL)
+Output RMS: 29.7893
+Output crest factor: 12.226
+Modal audit CSV: /mnt/data/belloptimizer_stage21_attempt/stage21_runs/stage21_s2_mesh51_modes.csv
+Radiation model: far-field
+Radiation: outer-surface directional far-field modal approximation; no room acoustics
+Stereo model: shared FEM/contact/modal response; left/right receiver transfers evaluated at geometric ear points; path-distance propagation delay; no per-channel structural solve
+Limitations: no head shadow, pinna/HRTF, binaural filtering or room reflections

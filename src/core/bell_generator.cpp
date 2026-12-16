@@ -648,6 +648,44 @@ bool BellGenerator::buildMesh() {
     return buildMesh(&dummy);
 }
 
+bool BellGenerator::buildProfilesOnly(std::string* error_out) {
+    mesh_data_.clear();
+    is_mesh_built_ = false;
+    inner_axis_z_ = -1.0;
+    const auto validation = validateGeometry();
+    if (!validation.passed) {
+        if (error_out) *error_out = validation.reason;
+        return false;
+    }
+    if (!buildSpline()) {
+        if (error_out) *error_out = "Failed to build geometry spline";
+        return false;
+    }
+    mesh_data_.total_arc_length = computeArcLength();
+    if (mesh_data_.total_arc_length < 1e-6) {
+        if (error_out) *error_out = "Geometry arc length is zero";
+        return false;
+    }
+    computeOuterProfile();
+    if (mesh_data_.outer_profile.size() != static_cast<std::size_t>(config_.nNodes)) {
+        if (error_out) *error_out = "Could not construct outer profile / inner-axis intersection";
+        return false;
+    }
+    std::vector<double> n_r, n_z;
+    computeNormals(n_r, n_z);
+    computeInnerProfile(n_r, n_z);
+    if (mesh_data_.inner_profile.size() != static_cast<std::size_t>(config_.nNodes)) {
+        if (error_out) *error_out = "Could not construct a positive-radius inner profile";
+        return false;
+    }
+    if (!checkSelfIntersection()) {
+        if (error_out) *error_out = "Inner profile self-intersection detected";
+        return false;
+    }
+    computeMetrics();
+    return true;
+}
+
 bool BellGenerator::buildMesh(GeometryValidationResult* validation_out) {
     mesh_data_.clear();
     is_mesh_built_ = false;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(BellOptimizer VERSION 1.2.184 LANGUAGES CXX)
+project(BellOptimizer VERSION 1.2.185 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -136,6 +136,8 @@ add_executable(bell
     src/commands/synthesize.cpp
     src/commands/synthesize_geometry.cpp
     src/commands/synthesize_contact.cpp
+    src/commands/export_wrl.cpp
+    src/export/vrml_exporter.cpp
     src/synthesis/bell_synthesis.cpp
 )
 target_include_directories(bell PRIVATE ${BELL_SRC} ${BELL_CORE_SRC} ${BELL_SRC}/synthesis)
@@ -150,6 +152,11 @@ endif()
 
 if(BUILD_SMOKE_TESTS)
     enable_testing()
+
+    add_executable(vrml_export_contract tests/vrml_export_contract.cpp src/export/vrml_exporter.cpp)
+    target_include_directories(vrml_export_contract PRIVATE ${BELL_SRC} ${BELL_CORE_SRC})
+    target_link_libraries(vrml_export_contract PRIVATE bell_core)
+    add_test(NAME vrml_export_contract COMMAND vrml_export_contract)
 
     # This contract links ONLY the distributable synthesis SDK target.
     add_executable(synthesis_sdk_link_contract tests/synthesis_sdk_link_contract.cpp)
@@ -583,7 +590,7 @@ message(STATUS "")
 message(STATUS "BellOptimizer ${PROJECT_VERSION}")
 message(STATUS "  C++:             ${CMAKE_CXX_STANDARD}")
 message(STATUS "  Build type:      ${CMAKE_BUILD_TYPE}")
-message(STATUS "  CLI:             bell (optimize, synth, synth-geometry, synth-contact, synth-clapper)")
+message(STATUS "  CLI:             bell (optimize, export-wrl, synth, synth-geometry, synth-contact, synth-clapper)")
 message(STATUS "  Smoke tests:     ${BUILD_SMOKE_TESTS}")
 message(STATUS "  Chinese research: ${BUILD_CHINESE_RESEARCH}")
 message(STATUS "  CCX executable:  ${CCX_EXECUTABLE}")

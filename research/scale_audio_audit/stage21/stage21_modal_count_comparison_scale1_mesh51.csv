@@ -1,0 +1,5 @@
+requested_cap,modes_used,max_frequency_hz,transfer_fraction,energy_drift,source
+24,32,1229.64,0.447788,4.80144e-05,new Stage21 low-mode run
+48,56,2143.56,0.41373,6.96225e-05,new Stage21 low-mode run
+96,104,3661.24,0.403976,5.85021e-05,new Stage21 low-mode run
+192,200,6472.84,0.398724,4.42074e-05,existing Stage21 baseline

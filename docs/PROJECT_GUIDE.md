@@ -34,10 +34,15 @@ ctest --test-dir build --output-on-failure
 ```text
 bell optimize [--solver=ccx|internal] [--workdir DIR] [--evolution FILE] [--targets FILE]
 bell synth [file.dat] [--workdir DIR]
+bell export-wrl [geometry.json] [--output bell.wrl] [--max-polygons 200000]
 bell synth-geometry [geometry.json] [--ellipticity q] [--output file.wav] [--workdir DIR]
 bell synth-contact [geometry.json] [--output file.wav] [--workdir DIR]
 bell synth-clapper [geometry.json] [--output file.wav] [--stereo] [--workdir DIR]
 ```
+
+`export-wrl` writes a closed VRML 2.0 bell shell in meters. The maximum output is 200,000 polygons; see [Stage 23 details](STAGE23_VRML_3D_MODEL_GENERATOR.md).
+
+On Windows, run `export_model.cmd` to export the default `bells/best_geometry.json` to `models/best_geometry.wrl`. The script builds `bell.exe` if it is missing. Optional arguments are `[geometry.json] [output.wrl] [max_polygons]`, for example `export_model.cmd bells\best_geometry.json models\orthodox_440.wrl 200000`.
 
 `--workdir` changes the working directory before resolving relative paths. Run independent optimization cases in separate work directories: each writes `best_geometry.json` and `best_bell.dat` and may reuse an existing geometry as its initial guess.
 
@@ -74,7 +79,7 @@ At separation, the clapper model records initial energy, residual clapper energy
 
 A fixed number of modes does not represent a fixed absolute-frequency band after bell scaling. `synth-contact` and `synth-clapper` now expand their direct FEM modal request geometrically (24, 48, 96, ... by default) until the requested absolute-frequency ceiling is covered, the configurable modal cap is reached, or a larger solve fails. The last successful lower-band solution is retained if expansion fails. The ceiling is `min(20 kHz, 0.49 * sample_rate)`. Use `--modal-max-modes` to set the cap (24..512); metadata records solve count, final request, highest returned frequency and whether the band was covered. A cap-hit report is not evidence of complete coverage.
 
-The physical modal selector applies absolute-frequency and numerical-integrity checks. It does **not** yet implement calibrated shape/family purity. Eigensolver residual, orthogonality, or acoustic amplitude must not be treated as a substitute for physical modal purity. Near-degenerate modes require subspace-aware treatment.
+The physical modal selector applies absolute-frequency and numerical-integrity checks. It does **not** yet implement calibrated shape/family purity. Eigensolver residual, orthogonality, or acoustic amplitude must not be treated as a substitute for physical modal purity. Near-degenerate modes require subspace-aware treatment. Stage 20 confirms this distinction on circular-bell FEM: a near-degenerate rank-2 subspace can remain essentially unchanged (minimum principal overlap 0.999999963871) while the best individual-vector overlap is only 0.761178. See `docs/MODAL_SPECTRAL_QUALITY_AUDIT_STAGE20.md` for the audit evidence and limits.
 
 Both contact-driven WAV paths default to peak-normalized PCM16 at 0.95 for backward compatibility. Use `--normalization none` to write unclipped IEEE float32 WAV with the raw pressure-proxy amplitude retained; metadata records raw peak/RMS proxy and applied gain. This is useful for controlled scale comparisons, but it is still not calibrated pascals or SPL. Peak-normalized WAV peak/RMS do not preserve absolute transferred energy. See `research/scale_audio_audit/README.md` for the four-scale procedure. The radiation result is a linear proxy, not a calibrated microphone prediction; room acoustics, head/pinna filtering and measured receiver calibration are not implied.
 

@@ -44,6 +44,10 @@ public:
     
     // Построить сетку с автоматической валидацией
     bool buildMesh(GeometryValidationResult* validation_out);
+
+    // Build validated meridional profiles without constructing the acoustic FEM mesh.
+    // Intended for visualization/export paths with their own surface discretization.
+    bool buildProfilesOnly(std::string* error_out = nullptr);
     
     // ============================================================
     // ДОСТУП К ДАННЫМ В ПАМЯТИ

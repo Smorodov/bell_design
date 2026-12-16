@@ -18,6 +18,21 @@ python tools/prepare_scale_cases.py --input bells/best_geometry.json --output-di
 
 Only physical dimensions (`H`, `R_mouth`, `t_bottom`, `t_top`) are scaled. Profile knot fractions and ellipticity remain unchanged.
 
+## Critical pivot scaling rule (Stage 20)
+
+`synth-clapper`'s implicit pivot is 70 mm below the first inner-profile point. That is an **absolute** offset. It must not be left implicit when comparing geometrically scaled bells: at small scales it can place the clapper tip inside the bell before the simulation starts.
+
+For the retained `bells/best_geometry.json`, use these `--pivot-z` values:
+
+| Linear scale | `--pivot-z` |
+|---:|---:|
+| 0.2 | 0.00323426 m |
+| 0.5 | 0.00808565 m |
+| 1.0 | 0.01617130 m |
+| 2.0 | 0.03234260 m |
+
+These values are specific to the current reference profile. If the reference geometry changes, recompute `pivot_z = inner_top_z - 0.07 * scale`; do not reuse the table blindly.
+
 ## Suggested clapper sweep
 
 For each scale `s` in `{0.2, 0.5, 1, 2}`, use:
@@ -35,7 +50,7 @@ Example for `s=0.5` (adapt output path as needed):
 bell synth-clapper research/scale_audio_audit/cases/geometry_0.5.json \
   --output research/scale_audio_audit/clapper_0.5_raw.wav \
   --clapper-mass 0.625 --com-length 0.23 --tip-length 0.26 --tip-radius 0.0175 \
-  --initial-angular-velocity 4.5254834 --contact-step 1.41421356e-6 \
+  --pivot-z 0.00808565 --initial-angular-velocity 4.5254834 --contact-step 1.41421356e-6 \
   --impact-horizon 0.1767767 --normalization none
 ```
 
@@ -57,4 +72,4 @@ The report includes waveform peak/RMS/sum-of-squares, duration, format, energy-t
 4. Modal coverage must be checked for every scale. A cap-hit/incomplete band is not a converged spectrum.
 5. Float32 raw proxy output is not calibrated SPL. A microphone calibration and validated radiation/room model are required for physical loudness claims.
 
-The full four-scale adaptive FEM/audio sweep is intentionally not marked complete in Stage 19: an attempted high-resolution FEM run exceeded the execution window. This archive adds level-preserving export and analysis tools so the sweep can be performed reproducibly on the user's Windows/MSYS2 machine or a longer-running build host.
+Stage 20 records a coarse four-scale diagnostic sweep in `stage20_scale_summary.csv`. It uses 31 meridional nodes and a 24-mode request (32 returned modes), so it is not a converged production result. All four runs remain below the requested 20 kHz modal ceiling. A refined mesh / higher modal-cap sweep is still required.

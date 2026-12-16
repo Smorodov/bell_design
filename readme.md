@@ -1,4 +1,4 @@
-# BellOptimizer 1.2.184 — round-bell development line
+# BellOptimizer 1.2.185 — round-bell development line
 
 BellOptimizer is a C++17 application for circular-bell geometry optimization, cylindrical/Fourier modal analysis, contact simulation and modal audio synthesis. It is a reduced-order meridional Q4 cylindrical FEM model, not a general-purpose 3-D FEM package.
 
@@ -11,6 +11,16 @@ BellOptimizer is a C++17 application for circular-bell geometry optimization, cy
 - `synth-contact` and `synth-clapper` adaptively expand modal requests toward a common absolute-frequency ceiling; coverage remains bounded by mesh resolution and the configured mode cap.
 - Contact-driven WAV files remain peak-normalized by default for compatibility. Use `--normalization none` for unclipped float32 proxy-level output when comparing scales; it is not calibrated SPL. See the scale-audio audit guide.
 - `BellSynthesis::bell_synthesis` is a separate SDK target for host applications using precomputed modal/acoustic boundary bundles.
+
+## 3D model export
+
+Export a closed VRML 2.0 bell shell (circular or elliptical) from a geometry JSON file:
+
+```sh
+bell export-wrl bells/best_geometry.json --output bell.wrl --max-polygons 200000
+```
+
+The exporter writes meter-based coordinates and automatically reduces tessellation to stay within the polygon ceiling. See [Stage 23 VRML exporter](docs/STAGE23_VRML_3D_MODEL_GENERATOR.md) for options and limitations.
 
 ## Build and test
 
@@ -26,6 +36,7 @@ ctest --test-dir build --output-on-failure
 
 ## Documentation
 
+- [Stage 23 VRML exporter](docs/STAGE23_VRML_3D_MODEL_GENERATOR.md).
 - [Project guide](docs/PROJECT_GUIDE.md) — supported commands, architecture, profiles, physics, synthesis and SDK.
 - [Validation status](docs/VALIDATION.md) — measured scale/energy results, test status and open gates.
 - [Development workflow](docs/DEVELOPMENT.md) — validation ladder, evidence retention and release checklist.
@@ -41,6 +52,7 @@ ctest --test-dir build --output-on-failure
 - `src/excitation/` — localized strike, hammer contact and internal clapper dynamics.
 - `src/acoustics/`, `src/audio/`, `src/synthesis/` — radiation, modal pressure and synthesis.
 - `src/commands/` — CLI workflows.
+- `src/export/` — independent 3D surface exporters.
 - `tests/` — contracts and numerical audits.
 - `research/round_bell_audit/` — reproducible round-bell research probes.
 - `research/scale_audio_audit/` — scale fixtures and raw audio comparison workflow.
