@@ -1,4 +1,5 @@
 #include "hammer_contact.hpp"
+#include "../math/rk4.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -53,19 +54,7 @@ struct System {
     }
 };
 
-State addScaled(const State& a, const State& b, double scale) {
-    State out(a.size());
-    for (std::size_t i = 0; i < a.size(); ++i) out[i] = a[i] + scale * b[i];
-    return out;
-}
-void rk4Step(const System& sys, State& s, double h) {
-    const State k1 = sys.derivative(s);
-    const State k2 = sys.derivative(addScaled(s, k1, 0.5 * h));
-    const State k3 = sys.derivative(addScaled(s, k2, 0.5 * h));
-    const State k4 = sys.derivative(addScaled(s, k3, h));
-    for (std::size_t i = 0; i < s.size(); ++i)
-        s[i] += (h / 6.0) * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
-}
+
 } // namespace
 
 bool simulateHertzHammerContact(const HammerContactConfig& c,
@@ -129,7 +118,7 @@ bool simulateHertzHammerContact(const HammerContactConfig& c,
         }
         result.maximum_relative_energy_error = std::max(
             result.maximum_relative_energy_error, std::abs(e - e0) / e0);
-        if (n < steps) rk4Step(sys, s, h);
+        if (n < steps) Math::rk4Step(s, h, [&](const State& state) { return sys.derivative(state); });
     }
     result.final_energy_joules = result.total_energy_joules.back();
     return true;

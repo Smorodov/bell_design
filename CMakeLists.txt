@@ -133,6 +133,7 @@ endif()
 add_executable(bell
     src/main.cpp
     src/commands/optimize.cpp
+    src/core/bell_geometry_json.cpp
     src/commands/synthesize.cpp
     src/commands/synthesize_geometry.cpp
     src/commands/synthesize_contact.cpp
@@ -152,6 +153,10 @@ endif()
 
 if(BUILD_SMOKE_TESTS)
     enable_testing()
+
+    add_executable(unit_conversion_contract tests/unit_conversion_contract.cpp)
+    target_include_directories(unit_conversion_contract PRIVATE ${BELL_SRC})
+    add_test(NAME unit_conversion_contract COMMAND unit_conversion_contract)
 
     add_executable(vrml_export_contract tests/vrml_export_contract.cpp src/export/vrml_exporter.cpp)
     target_include_directories(vrml_export_contract PRIVATE ${BELL_SRC} ${BELL_CORE_SRC})
@@ -355,6 +360,9 @@ if(BUILD_SMOKE_TESTS)
     add_executable(tradition_assessment tests/tradition_assessment.cpp)
     target_link_libraries(tradition_assessment PRIVATE bell_core)
 
+    add_executable(meridian_endpoint_tangency_contract tests/meridian_endpoint_tangency_contract.cpp)
+    target_link_libraries(meridian_endpoint_tangency_contract PRIVATE bell_core)
+
     add_executable(model_layer_contract tests/model_layer_contract.cpp)
     target_link_libraries(model_layer_contract PRIVATE bell_core)
 
@@ -411,6 +419,17 @@ if(BUILD_SMOKE_TESTS)
     add_executable(nonaxisymmetric_reference_mesh_contract tests/nonaxisymmetric_reference_mesh_contract.cpp)
     target_link_libraries(nonaxisymmetric_reference_mesh_contract PRIVATE bell_validation)
 
+    add_executable(shared_geometry_and_rk4_contract
+        tests/shared_geometry_and_rk4_contract.cpp
+        src/core/bell_geometry_json.cpp)
+    target_include_directories(shared_geometry_and_rk4_contract PRIVATE ${BELL_SRC})
+    target_compile_definitions(shared_geometry_and_rk4_contract PRIVATE BELL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME shared_geometry_and_rk4_contract COMMAND shared_geometry_and_rk4_contract)
+
+    add_executable(config_schema_contract tests/config_schema_contract.cpp)
+    target_include_directories(config_schema_contract PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+    add_test(NAME config_schema_contract COMMAND config_schema_contract)
+
     add_executable(target_profile_loader_contract tests/target_profile_loader_contract.cpp)
     target_include_directories(target_profile_loader_contract PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
     target_compile_definitions(target_profile_loader_contract PRIVATE BELL_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -451,6 +470,7 @@ if(BUILD_SMOKE_TESTS)
     add_test(NAME modal_family_tracking COMMAND modal_family_tracking)
     add_test(NAME optimizer_shape_scale_audit COMMAND optimizer_shape_scale_audit)
     add_test(NAME profile_spline_convergence COMMAND profile_spline_convergence)
+    add_test(NAME meridian_endpoint_tangency_contract COMMAND meridian_endpoint_tangency_contract)
     add_test(NAME castability_geometry_contract COMMAND castability_geometry_contract)
     add_test(NAME acoustic_modal_validation COMMAND acoustic_modal_validation)
     add_test(NAME acoustic_pressure_contract COMMAND acoustic_pressure_contract)

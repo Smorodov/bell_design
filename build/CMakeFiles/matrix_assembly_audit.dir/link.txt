@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\matrix_assembly_audit.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\matrix_assembly_audit.dir/objects.a @CMakeFiles\matrix_assembly_audit.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\matrix_assembly_audit.dir/objects.a -Wl,--no-whole-archive -o matrix_assembly_audit.exe -Wl,--out-implib,libmatrix_assembly_audit.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\matrix_assembly_audit.dir\linkLibs.rsp

@@ -3,6 +3,7 @@
 #include "fem/cylindrical_global_assembly.hpp"
 #include "fem/cylindrical_global_modes.hpp"
 #include "fem/internal_modal_solver.hpp"
+#include "math/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -43,9 +44,12 @@ int main() {
     // Production units are mm, MPa and tonne/mm^3. Convert exactly to SI for
     // the new vector formulation: metres, pascals and kg/m^3.
     BellMeshData si_mesh = generator.getMeshData();
-    for (auto& node : si_mesh.nodes) { node.r *= 1.0e-3; node.z *= 1.0e-3; }
-    const double E_pa = material.E * 1.0e6;
-    const double rho_kg_m3 = material.rho * 1.0e12;
+    for (auto& node : si_mesh.nodes) {
+        node.r = Units::millimetres_to_metres(node.r);
+        node.z = Units::millimetres_to_metres(node.z);
+    }
+    const double E_pa = Units::megapascals_to_pascals(material.E);
+    const double rho_kg_m3 = Units::tonnes_per_cubic_millimetre_to_kilograms_per_cubic_metre(material.rho);
     const auto system = assemble_cylindrical_global_system(si_mesh, E_pa, material.nu,
                                                             rho_kg_m3, {0}, 32);
 

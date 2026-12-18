@@ -12,6 +12,7 @@
 
 #include "simple_json.hpp"
 #include "target_profile_loader.hpp"
+#include "core/config_schema.hpp"
 #include "models/bell_model_profile.hpp"
 #include "bell_material.h"
 
@@ -106,6 +107,7 @@ int command_optimize(int argc, char** argv) {
     
     try {
         const auto data = bell::json::parse_file(evolution_file);
+        bell::config::require_schema_version(data, 1, "evolution configuration");
         evo.population_size = bell::json::integer(data, "population_size", 30);
         evo.generations = bell::json::integer(data, "generations", 30);
         evo.num_elite = bell::json::integer(data, "num_elite", 6);

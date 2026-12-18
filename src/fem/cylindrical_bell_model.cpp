@@ -1,5 +1,6 @@
 #include "cylindrical_bell_model.hpp"
 #include "core/bell_generator.h"
+#include "math/units.hpp"
 #include <cmath>
 #include <stdexcept>
 
@@ -7,22 +8,21 @@ namespace BellOptimizer::FEM {
 namespace {
 BellMeshData to_si_mesh(const BellMeshData& source) {
     BellMeshData out = source;
-    constexpr double mm_to_m = 1.0e-3;
     for (auto& node : out.nodes) {
-        node.r *= mm_to_m;
-        node.z *= mm_to_m;
+        node.r = Units::millimetres_to_metres(node.r);
+        node.z = Units::millimetres_to_metres(node.z);
     }
     for (auto& p : out.outer_profile) {
-        p.r *= mm_to_m;
-        p.z *= mm_to_m;
+        p.r = Units::millimetres_to_metres(p.r);
+        p.z = Units::millimetres_to_metres(p.z);
     }
     for (auto& p : out.inner_profile) {
-        p.r *= mm_to_m;
-        p.z *= mm_to_m;
+        p.r = Units::millimetres_to_metres(p.r);
+        p.z = Units::millimetres_to_metres(p.z);
     }
-    out.total_arc_length *= mm_to_m;
-    out.min_thickness *= mm_to_m;
-    out.max_thickness *= mm_to_m;
+    out.total_arc_length = Units::millimetres_to_metres(out.total_arc_length);
+    out.min_thickness = Units::millimetres_to_metres(out.min_thickness);
+    out.max_thickness = Units::millimetres_to_metres(out.max_thickness);
     return out;
 }
 }
@@ -48,9 +48,9 @@ CylindricalBellModel make_cylindrical_bell_model(
     CylindricalBellModel model;
     model.mesh_si = to_si_mesh(generator.getMeshData());
     // BellMaterial uses the historical production units MPa and tonne/mm^3.
-    model.young_modulus_pa = material.E * 1.0e6;
+    model.young_modulus_pa = Units::megapascals_to_pascals(material.E);
     model.poisson_ratio = material.nu;
-    model.density_kg_m3 = material.rho * 1.0e12;
+    model.density_kg_m3 = Units::tonnes_per_cubic_millimetre_to_kilograms_per_cubic_metre(material.rho);
     model.ellipticity = geometry.ellipticity;
     return model;
 }

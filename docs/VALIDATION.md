@@ -1,5 +1,44 @@
 # Validation status and measured results
 
+## Stage 28 — versioned configuration contract (2026-12-18)
+
+- GCC 14.2 / C++17 Release configuration completed.
+- `bell`, `config_schema_contract`, and `target_profile_loader_contract` built successfully.
+- Three focused CTests passed: `config_schema_contract`, `target_profile_loader_contract`, and `shared_geometry_and_rk4_contract` (3/3).
+- All JSON files in `bells/` parsed successfully; target profiles consistently use schema version 2, while evolution and synthesis configurations use version 1.
+- Invalid present `synthesis.json` now fails explicitly; only an absent file retains built-in defaults.
+- Full all-target CTest and Windows/MSYS2 validation were not run.
+
+## Stage 26 — documentation, geometry-count and preview-chain review (2026-12-18)
+
+The Stage25 source archive was extracted into a clean scratch directory. The `bell` executable was built with GCC 14.2 / C++17 Release. Reduced screening runs were made for both bundled profile families using `population_size=6`, `generations=2`, and `num_knots=9`; these are workflow checks, not production optimization runs.
+
+| Profile | Best objective error | Saved `r_knots` count | Modal preview |
+|---|---:|---:|---|
+| Orthodox 880 Hz | 0.215373 | 9 | generated |
+| Western 880 Hz | 4.852475 | 9 | generated |
+
+Both `best_geometry.json` outputs contain nine normalized radii. This confirms that the current demonstration evolution files request and preserve nine knots. It does not mean every geometry file in the repository has nine knots: the starter `bells/best_geometry.json` is a separate seed file and can have a different count. Knot heights remain uniformly spaced; only radial values are design variables.
+
+The generated modal previews are approximately eight seconds, mono, 48 kHz, peak-normalized to 0.95. `synth-geometry` uses the axisymmetric modal path and is not a localized striker-impact simulation. The reduced `synth-contact` attempt did not complete within the available execution window, so this review does not claim a successful end-to-end localized-impact audio run.
+
+During source review, `synth-contact` advertised and validated `--modal-max-modes` but its command-line parser did not consume the option. Stage26 adds the missing parser branch. The option is now covered by a CLI validation smoke check; this does not constitute a full contact-synthesis performance validation.
+
+Documentation was consolidated around the current project guide and Russian run guide. Duplicate stage release-note files and transient Stage21 modal/metadata dumps were removed; compact aggregate research tables and reproducible source fixtures were retained. No optimizer objective, profile targets, geometry model, or production scoring behavior was changed.
+
+## Current release gates
+
+1. Complete localized `synth-contact` generation for both profiles on a controlled small mesh and diagnose its runtime if it remains too slow.
+2. Compare mesh density and modal cap independently; the requested 20 kHz ceiling is not proof of achieved spectral coverage.
+3. Evaluate profile-knot count jointly with FEM resolution; knot heights are still fixed and uniformly spaced.
+4. Align optimizer targets with localized strike participation and radiation before treating optimized frequency/amplitude scores as a prediction of the contact WAV.
+5. Calibrate excitation, radiation and damping against measured bell/audio data before making SPL or real-world loudness claims.
+6. Run full all-target CTest and Windows/MSYS2 validation before promoting a release.
+
+---
+
+# Validation status and measured results
+
 ## Stage 16 — clapper scale and energy audit (2026-11-11)
 
 A same-profile round bell was scaled to heights 0.2, 0.5, 1.0 and 2.0 m. Each run used a 21-node meridional mesh, harmonics `{0,1,2,3}`, the same reference material, and geometrically scaled clapper inputs (`m~s^3`, `I~s^5`, lengths/tip radius `~s`, initial angular velocity `~s^-1/2`). The run used 24 requested modes (the solver retained 32 with its modal-pair buffer), 16 kHz output and 1 s audio duration. Energy drift stayed below 3.4e-6.
@@ -80,3 +119,6 @@ Detailed evidence, tables, limitations and reproduction details are in
 - The 61-geometry round-bell mesh audit completed without solver failures; worst maximum frequency change reduced from 1.57367% (41→51 nodes) to 0.344881% (71→81).
 - Seventeen selected modal/FEM/acoustic contracts passed. The full all-target build and full CTest suite remain incomplete; Windows/MSYS2 and calibrated acoustic validation remain open.
 - Modal shape/family purity remains **not evaluated / not calibrated**. No optimizer scoring or production mode-rejection behavior was changed.
+
+
+- `unit_conversion_contract`: shared millimetre/metre conversion behavior.

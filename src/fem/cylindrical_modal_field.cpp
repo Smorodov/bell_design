@@ -1,4 +1,5 @@
 #include "cylindrical_modal_field.hpp"
+#include "../math/singular_values_2x2.hpp"
 
 #include <algorithm>
 #include <array>
@@ -256,13 +257,7 @@ double self_product(const CylindricalModalField& a,unsigned angular_samples) {
     return integrate_direction(a,a,nullptr,angular_samples).mass;
 }
 
-double smallest_singular_value_2x2(double a,double b,double c,double d) {
-    const double tr=a*a+b*b+c*c+d*d, det=a*d-b*c;
-    const double disc=std::max(0.0,tr*tr-4.0*det*det);
-    const double lambda_max=0.5*(tr+std::sqrt(disc));
-    const double lambda_min=lambda_max>0.0?(det*det/lambda_max):0.0;
-    return std::sqrt(std::max(0.0,lambda_min));
-}
+
 
 } // namespace
 
@@ -328,7 +323,7 @@ double cylindrical_modal_subspace_similarity(
     double cc[2][2]={{0,0},{0,0}};
     for(int i=0;i<2;++i) for(int j=0;j<2;++j)
         for(int p=0;p<2;++p) for(int q=0;q<2;++q) cc[i][j]+=qa[p][i]*c[p][q]*qb[q][j];
-    return std::min(1.0,smallest_singular_value_2x2(cc[0][0],cc[0][1],cc[1][0],cc[1][1]));
+    return std::min(1.0,Math::smallestSingularValue2x2(cc[0][0],cc[0][1],cc[1][0],cc[1][1]));
 }
 
 } // namespace BellOptimizer::FEM

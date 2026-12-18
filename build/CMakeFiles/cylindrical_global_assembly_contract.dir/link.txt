@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\cylindrical_global_assembly_contract.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\cylindrical_global_assembly_contract.dir/objects.a @CMakeFiles\cylindrical_global_assembly_contract.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\cylindrical_global_assembly_contract.dir/objects.a -Wl,--no-whole-archive -o cylindrical_global_assembly_contract.exe -Wl,--out-implib,libcylindrical_global_assembly_contract.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\cylindrical_global_assembly_contract.dir\linkLibs.rsp

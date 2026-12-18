@@ -1,11 +1,21 @@
-## [1.2.185] — Stage 20 audit checkpoint (2026-11-12)
-
-- Added modal spectral quality audit with near-degenerate subspace evidence and 61-geometry mesh-refinement results.
-- Corrected the scale-audit instructions: the clapper pivot offset must scale with bell geometry; documented reference-profile pivot positions.
-- Added compact four-scale energy-transfer results. Modal purity remains uncalibrated; no optimizer score or production rejection rule changed.
-- Verification: selected 17/17 CTest contracts passed; full all-target build/full CTest and Windows/MSYS2 validation remain open.
-
 # Changelog
+
+## 1.2.185 — Stage 31 material-unit contract (2026-12-18)
+
+- Extended the shared `math/units.hpp` conversion layer with explicit MPa-to-Pa and tonne/mm^3-to-kg/m^3 conversions.
+- Replaced duplicated material conversion factors in cylindrical FEM model construction and clapper Hertz-contact setup with the shared helpers.
+- Documented the established `BellMaterial` storage units (MPa, dimensionless Poisson ratio, tonne/mm^3) at the data structure.
+- Extended `unit_conversion_contract` with reference-value checks for bronze Young's modulus and density. No material preset values, physical equations, or scaling laws were changed.
+- Validation is limited to the targeted build and tests listed in the Stage 31 report; full CTest and Windows/MSYS2 remain outstanding.
+
+## 1.2.185 — Stage 26 maintenance checkpoint (2026-12-18)
+
+- Consolidated the current project and Russian run documentation; clarified `num_knots`, saved `r_knots`, fixed knot heights, and the distinction between modal preview and localized contact synthesis.
+- Fixed `synth-contact` command-line parsing for the already-advertised `--modal-max-modes` option.
+- Removed duplicate stage release-note files and transient modal/metadata dumps while retaining compact aggregate research results and reproducible fixtures.
+- Reviewed reduced Orthodox and Western optimization-to-modal-preview runs: both saved nine profile radii and produced modal-preview WAVs. Localized `synth-contact` did not complete within the available execution window; this remains an open validation gate.
+- No optimizer objective, target profile, or production geometry/scoring behavior was changed.
+
 
 ## 1.2.184 — Stage 18 (2026-11-11)
 
@@ -128,6 +138,14 @@
 - No production FEM, clapper, acoustic-kernel or optimizer-objective equations changed.
 
 # Changelog
+
+## 1.2.185 — Stage 31 material-unit contract (2026-12-18)
+
+- Extended the shared `math/units.hpp` conversion layer with explicit MPa-to-Pa and tonne/mm^3-to-kg/m^3 conversions.
+- Replaced duplicated material conversion factors in cylindrical FEM model construction and clapper Hertz-contact setup with the shared helpers.
+- Documented the established `BellMaterial` storage units (MPa, dimensionless Poisson ratio, tonne/mm^3) at the data structure.
+- Extended `unit_conversion_contract` with reference-value checks for bronze Young's modulus and density. No material preset values, physical equations, or scaling laws were changed.
+- Validation is limited to the targeted build and tests listed in the Stage 31 report; full CTest and Windows/MSYS2 remain outstanding.
 
 ## 1.2.183 — degenerate boundary-trace subspace metric
 
@@ -266,3 +284,63 @@ Earlier releases introduced the internal sparse eigensolver, cylindrical Q4 vect
 - Added four-scale geometry preparation and WAV/metadata comparison utilities.
 - Added float32 WAV writer contract coverage and consolidated scale-audit documentation.
 - Four focused contracts passed; the full four-scale FEM audio sweep remains outstanding because the attempted run exceeded the available execution window.
+
+## 1.2.185 — Stage 24 (2026-12-16)
+- Corrected meridian parameterization to shape-preserving `z(r)` with exact horizontal endpoint tangencies at crown and mouth.
+- Added inverse lookup table for efficient `r(z)` evaluation and retained positive-inner-shell/self-intersection checks.
+- Reworked Russian Orthodox seed profiles to a nine-knot spherical-cap-derived crown, fuller body, and flared lower skirt.
+- Added a low-weight crown/flare shape term to the acoustic optimizer objective and a dedicated endpoint/profile contract test.
+
+## Stage 25 — sorted-index modal objective tracking correction (2026-12-17)
+
+- Fixed a semantic mismatch in `frequency_profile` optimization: target profiles select modes by `sorted_index`, but modal-family tracking previously reordered the candidate mode array by shape similarity before the objective read those indices.
+- Modal-family tracking now runs on a diagnostic copy. The original solver frequency order is preserved for frequency anchors, frequency ratios, amplitude targets, scaling, and objective evaluation.
+- Ambiguous near-degenerate assignments no longer commit a shape-based permutation. The tracker reports ambiguity while retaining the solver's original frequency order.
+- Added a regression case proving that a rotated near-degenerate pair is reported as ambiguous and is not arbitrarily reordered.
+- Validation: targeted modal tracking, endpoint tangency, VRML export, and cylindrical modal-family tests pass; a reduced orthodox/880 Hz optimization smoke run completes successfully. The full 50-generation run and full test suite were not run.
+
+## Stage 27 — first architectural unification pass (2026-12-18)
+
+- Consolidated geometry JSON parsing and validation into `loadBellGeometryJson()` for geometry synthesis, contact/clapper synthesis, and VRML export.
+- Made geometry validity reject non-finite dimensions and normalized knot values.
+- Replaced duplicated hammer/clapper RK4 implementations with one shared vector ODE integrator while retaining separate physical derivative systems.
+- Replaced duplicated 2x2 smallest-singular-value calculations with one scaled, cancellation-resistant implementation used by modal tracking and experimental modal-field overlap.
+- Added a shared geometry/RK4/singular-value contract test.
+- Five focused CTests, production `bell` build, experimental library build, and a VRML export smoke check passed. Full CTest and Windows/MSYS2 validation remain outstanding.
+
+
+## Stage28 — Versioned configuration contract
+
+- Added a shared JSON `schema_version` validator used by target profiles,
+  evolution configurations, and synthesis configurations.
+- Added schema version 1 to all bundled evolution and synthesis JSON files;
+  target acoustic profiles remain on schema version 2.
+- Invalid or unsupported `synthesis.json` now fails explicitly instead of
+  silently falling back to defaults. A missing synthesis file still uses the
+  documented built-in defaults.
+- Added `config_schema_contract` covering missing, malformed, non-positive,
+  and unsupported schema versions.
+
+
+## Stage29 — per-case 3D model and audio organization (2026-12-18)
+
+- Updated `run_bell_case.cmd` to create a `model/` directory beside `audio/` for each profile/frequency run.
+- Exported `<profile>_<frequency>Hz.wrl` from that run's optimized `best_geometry.json`.
+- Added output existence checks and updated run documentation.
+- Kept the generic `export_model.cmd` utility for manual exports; automated demo cases no longer depend on the generic starter geometry.
+
+## Stage 30 — shared physical length conversions
+
+- Added one shared, explicitly named millimetre/metre conversion contract in `src/math/units.hpp`.
+- Replaced local millimetre-to-metre factors in FEM mesh conversion, directional and finite-distance radiation, VRML export, and geometry-based synthesis.
+- Added `unit_conversion_contract` for representative bell dimensions, round trips, and zero.
+- This stage does not change material-unit conversions, model parameters, optimization objectives, or physical scaling laws; those remain separately audited work.
+
+
+## Stage 32 — Clapper dynamic units and scaling (2026-12-18)
+
+- Documented SI units for clapper scaling inputs, dynamic configuration, and results.
+- Clarified the Hertz coefficient dimension N/m^(3/2), distinct from linear spring stiffness.
+- Extended the scaling contract to check time-step/duration scaling and independently verify the Hertz effective-modulus expression after MPa-to-Pa conversion.
+- Added a focused note describing similarity laws and their physical limitations.
+- No contact equations, material presets, optimizer objectives, or calibration claims were changed.

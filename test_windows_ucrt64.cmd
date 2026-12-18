@@ -1,7 +1,7 @@
 @echo off
 setlocal
 rem Run this script from the MSYS2 UCRT64 shell using: cmd.exe /c test_windows_ucrt64.cmd
-rem Alternatively run the equivalent commands in UCRT64 bash shown in docs/WINDOWS_UCRT64_AUDIT.md.
+rem See docs/DEVELOPMENT.md for the validation and release workflow.
 set ROOT=%~dp0
 cd /d "%ROOT%"
 if not defined MSYSTEM (

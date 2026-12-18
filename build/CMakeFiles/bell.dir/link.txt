@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\bell.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\bell.dir/objects.a @CMakeFiles\bell.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\bell.dir/objects.a -Wl,--no-whole-archive -o bell.exe -Wl,--out-implib,libbell.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\bell.dir\linkLibs.rsp

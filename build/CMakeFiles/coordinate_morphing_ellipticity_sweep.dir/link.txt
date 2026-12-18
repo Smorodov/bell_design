@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\coordinate_morphing_ellipticity_sweep.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\coordinate_morphing_ellipticity_sweep.dir/objects.a @CMakeFiles\coordinate_morphing_ellipticity_sweep.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\coordinate_morphing_ellipticity_sweep.dir/objects.a -Wl,--no-whole-archive -o coordinate_morphing_ellipticity_sweep.exe -Wl,--out-implib,libcoordinate_morphing_ellipticity_sweep.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\coordinate_morphing_ellipticity_sweep.dir\linkLibs.rsp

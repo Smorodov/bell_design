@@ -1,5 +1,7 @@
 #include "synthesize_geometry.hpp"
 #include "../core/bell_types.h"
+#include "../math/units.hpp"
+#include "../core/bell_geometry_json.hpp"
 #include "../core/bell_generator.h"
 #include "../core/modal_types.hpp"
 #include "../core/simple_json.hpp"
@@ -18,21 +20,7 @@
 using namespace BellOptimizer;
 
 namespace {
-BellGeometry load_geometry(const std::string& filename) {
-    const auto data = bell::json::parse_file(filename);
-    const auto* g = data.find("geometry");
-    if (!g || !g->is_object()) throw std::runtime_error("geometry object is missing");
-    BellGeometry out;
-    out.H = bell::json::number(*g, "H", 1000.0);
-    out.R_mouth = bell::json::number(*g, "R_mouth", 500.0);
-    out.t_top = bell::json::number(*g, "t_top", 10.0);
-    out.t_bottom = bell::json::number(*g, "t_bottom", 30.0);
-    out.ellipticity = bell::json::number(*g, "ellipticity", 1.0);
-    const auto* knots = g->find("r_knots");
-    if (!knots || !knots->is_array()) throw std::runtime_error("r_knots are missing");
-    for (const auto& v : knots->array()) out.r_knots.push_back(v.number(0.0));
-    return out;
-}
+
 
 std::vector<Mode> make_modes(const ModalData& data, double& prime) {
     if (data.modes.size() < 5) throw std::runtime_error("at least five modes are required");
@@ -91,7 +79,7 @@ int command_synthesize_geometry(int argc, char* argv[]) {
     try {
         if (!std::isfinite(ellipticity) || ellipticity <= 0.0 || ellipticity > 1.0)
             throw std::invalid_argument("--ellipticity q must be finite and in (0, 1]");
-        const BellGeometry geometry = load_geometry(geometry_file);
+        const BellGeometry geometry = loadBellGeometryJson(geometry_file);
         if (!ellipticity_explicit) ellipticity = geometry.ellipticity;
         BellMaterial material;
         BellMeshConfig mesh_config; mesh_config.nNodes = 15;
@@ -124,9 +112,9 @@ int command_synthesize_geometry(int argc, char* argv[]) {
         cfg.target_fundamental = prime;
         BellSynthesizer synth(cfg);
         GeometryParams geo{};
-        geo.height = geometry.H / 1000.0;
-        geo.r_max = geometry.R_mouth / 1000.0;
-        geo.thickness = geometry.t_bottom / 1000.0;
+        geo.height = Units::millimetres_to_metres(geometry.H);
+        geo.r_max = Units::millimetres_to_metres(geometry.R_mouth);
+        geo.thickness = Units::millimetres_to_metres(geometry.t_bottom);
         synth.generate_modes(geo, modes);
         synth.synthesize();
         if (!synth.save_wav(output)) { std::cerr << "Failed to write " << output << "\n"; return 1; }

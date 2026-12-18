@@ -1,4 +1,5 @@
 #include "directional_radiation.hpp"
+#include "../math/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -54,9 +55,9 @@ std::complex<double> evaluateDirectionalRadiationDirect(
         const double ds = std::hypot(dr, dz);
         if (!(ds > 0.0)) continue;
         const double nr = dz / ds, nz = -dr / ds;
-        const double r = 0.5 * (profile[j].r + profile[j + 1].r) * 1.0e-3;
-        const double z = 0.5 * (profile[j].z + profile[j + 1].z) * 1.0e-3;
-        const double dsMeters = ds * 1.0e-3;
+        const double r = Units::millimetres_to_metres(0.5 * (profile[j].r + profile[j + 1].r));
+        const double z = Units::millimetres_to_metres(0.5 * (profile[j].z + profile[j + 1].z));
+        const double dsMeters = Units::millimetres_to_metres(ds);
         for (unsigned a = 0; a < azimuthSamples; ++a) {
             const double phi = 2.0 * kPi * (static_cast<double>(a) + 0.5) /
                                static_cast<double>(azimuthSamples);
@@ -101,9 +102,9 @@ AcousticDirectionalField buildDirectionalRadiationField(
         const double ds = std::hypot(dr, dz);
         if (!(ds > 0.0)) continue;
         const double nr = dz / ds, nz = -dr / ds;
-        const double r = 0.5 * (profile[j].r + profile[j + 1].r) * 1.0e-3;
-        const double z = 0.5 * (profile[j].z + profile[j + 1].z) * 1.0e-3;
-        const double dsMeters = ds * 1.0e-3;
+        const double r = Units::millimetres_to_metres(0.5 * (profile[j].r + profile[j + 1].r));
+        const double z = Units::millimetres_to_metres(0.5 * (profile[j].z + profile[j + 1].z));
+        const double dsMeters = Units::millimetres_to_metres(ds);
         const double x = waveNumber * r * sinEl;
         const std::complex<double> axialPhase = std::polar(1.0, -waveNumber * z * cosEl);
         const double surfaceWeight = r * dsMeters;

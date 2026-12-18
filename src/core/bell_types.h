@@ -93,14 +93,14 @@ struct BellGeometry {
     }
     
     bool isValid() const {
-        if (H <= 0.0) return false;
-        if (R_mouth <= 0.0) return false;
-        if (t_top <= 0.0) return false;
-        if (t_bottom <= 0.0) return false;
+        if (!std::isfinite(H) || H <= 0.0) return false;
+        if (!std::isfinite(R_mouth) || R_mouth <= 0.0) return false;
+        if (!std::isfinite(t_top) || t_top <= 0.0) return false;
+        if (!std::isfinite(t_bottom) || t_bottom <= 0.0) return false;
         if (!std::isfinite(ellipticity) || ellipticity < 0.70 || ellipticity > 1.0) return false;
         if (r_knots.size() < 3) return false;
         for (double r : r_knots) {
-            if (r < 0.0 || r > 1.0) return false;
+            if (!std::isfinite(r) || r < 0.0 || r > 1.0) return false;
         }
         return true;
     }
@@ -117,9 +117,9 @@ struct BellGeometry {
 // ПАРАМЕТРЫ МАТЕРИАЛА
 // ============================================================
 struct BellMaterial {
-    double E = 1.1e4;
-    double nu = 0.34;
-    double rho = 8.6e-9;
+    double E = 1.1e4;   // Young's modulus, MPa
+    double nu = 0.34;   // Poisson ratio, dimensionless
+    double rho = 8.6e-9; // Density, tonne/mm^3
 };
 
 // ============================================================
@@ -224,8 +224,9 @@ struct TargetData {
 // ПАРАМЕТРЫ ЭВОЛЮЦИИ
 // ============================================================
 struct ClapperScalingParams {
-    // Dimensionally similar reference design. These are demonstrator values,
-    // not calibrated measurements; all dimensions derive from final bell height.
+    // SI units throughout: metres, kilograms, kg*m^2, seconds, rad/s, pascals,
+    // radians. Dimensionally similar reference design. These are demonstrator
+    // values, not calibrated measurements; dimensions derive from bell height.
     double reference_bell_height_m = 1.0;
     double reference_mass_kg = 5.0;
     double reference_moment_of_inertia_kg_m2 = 1.058;

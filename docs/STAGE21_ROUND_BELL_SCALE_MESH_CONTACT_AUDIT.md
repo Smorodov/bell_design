@@ -86,10 +86,11 @@ not a global contact integrator convergence proof.
 ## Modal energy distribution
 
 `stage21_modal_energy_bands.csv` contains energy fractions summed into fixed
-frequency bands for all completed runs. Full 200-row per-mode diagnostics are
-retained under `modes/`. WAV files are not retained: they were intermediate
-products used to obtain metadata and modal diagnostics. RMS values are raw
-acoustic proxies, not calibrated SPL.
+frequency bands for all completed runs. Most original per-mode CSV and verbose metadata dumps were transient diagnostics
+and have been removed. Only the four scale-1 modal-cap input pairs needed to
+re-run the Stage22 truncation aggregation are retained. WAV files were
+intermediate products and are not retained. RMS values are
+raw acoustic proxies, not calibrated SPL.
 
 For scale 1.0, approximately 99.8% of bell modal energy at separation lies
 below 2 kHz. For scale 0.2, a much larger fraction lies between 2 and 8 kHz,
@@ -178,11 +179,10 @@ for reproducibility.
 
 - `research/scale_audio_audit/stage21/stage21_run_summary.csv`
 - `research/scale_audio_audit/stage21/stage21_modal_energy_bands.csv`
-- `research/scale_audio_audit/stage21/metadata/`
-- `research/scale_audio_audit/stage21/modes/`
 - `research/scale_audio_audit/stage21/stage21_modal_count_screening.csv`
 - `research/scale_audio_audit/stage21/stage21_modal_count_comparison_scale1_mesh51.csv`
-- `research/scale_audio_audit/stage21/modal_count_screening/metadata/` and `modes/`
+- The four Stage22 source pairs under `modal_count_screening/{modes,metadata}/`
+  and `modes/s1_mesh51_smoke_modes.csv` / `metadata/s1_mesh51_smoke_metadata.txt`.
 
 ## Comparison with Stage 20
 

@@ -1,27 +1,13 @@
 #include "export_wrl.hpp"
 #include "../core/simple_json.hpp"
+#include "../core/bell_geometry_json.hpp"
 #include "../export/vrml_exporter.hpp"
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
 
 namespace {
-BellGeometry load_geometry_for_export(const std::string& filename) {
-    const auto data = bell::json::parse_file(filename);
-    const auto* g = data.find("geometry");
-    if (!g || !g->is_object()) throw std::runtime_error("geometry object is missing");
-    BellGeometry out;
-    out.H = bell::json::number(*g, "H", 1000.0);
-    out.R_mouth = bell::json::number(*g, "R_mouth", 500.0);
-    out.t_top = bell::json::number(*g, "t_top", 10.0);
-    out.t_bottom = bell::json::number(*g, "t_bottom", 30.0);
-    out.ellipticity = bell::json::number(*g, "ellipticity", 1.0);
-    const auto* knots = g->find("r_knots");
-    if (!knots || !knots->is_array()) throw std::runtime_error("r_knots are missing");
-    for (const auto& v : knots->array()) out.r_knots.push_back(v.number(0.0));
-    if (!out.isValid()) throw std::runtime_error("geometry values failed validation");
-    return out;
-}
+
 }
 
 int command_export_wrl(int argc, char* argv[]) {
@@ -55,7 +41,7 @@ int command_export_wrl(int argc, char* argv[]) {
             else if (!input_set) { input = a; input_set = true; }
             else throw std::runtime_error("unexpected argument: " + a);
         }
-        const auto geometry = load_geometry_for_export(input);
+        const auto geometry = BellOptimizer::loadBellGeometryJson(input);
         bell::export3d::VrmlExportReport report;
         std::string error;
         if (!bell::export3d::export_vrml2(geometry, output, options, report, error)) {

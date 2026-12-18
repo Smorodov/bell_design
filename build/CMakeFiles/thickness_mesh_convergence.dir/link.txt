@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\thickness_mesh_convergence.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\thickness_mesh_convergence.dir/objects.a @CMakeFiles\thickness_mesh_convergence.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\thickness_mesh_convergence.dir/objects.a -Wl,--no-whole-archive -o thickness_mesh_convergence.exe -Wl,--out-implib,libthickness_mesh_convergence.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\thickness_mesh_convergence.dir\linkLibs.rsp

@@ -1,2 +1,0 @@
-C:\msys64\ucrt64\bin\ar.exe qc libbell_experimental.a CMakeFiles/bell_experimental.dir/src/core/modal_state_tracker.cpp.obj CMakeFiles/bell_experimental.dir/src/fem/cylindrical_modal_field.cpp.obj
-C:\msys64\ucrt64\bin\ranlib.exe libbell_experimental.a

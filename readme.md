@@ -1,30 +1,26 @@
-# BellOptimizer 1.2.185 — round-bell development line
+# BellOptimizer 1.2.185 — Stage 28 versioned configuration contract
 
-BellOptimizer is a C++17 application for circular-bell geometry optimization, cylindrical/Fourier modal analysis, contact simulation and modal audio synthesis. It is a reduced-order meridional Q4 cylindrical FEM model, not a general-purpose 3-D FEM package.
+BellOptimizer is a C++17 research application for round-bell profile optimization, cylindrical/Fourier modal analysis, localized contact simulation and audio synthesis. Its structural model is a reduced-order meridional Q4 cylindrical FEM model with Fourier harmonics; it is not a general-purpose 3-D FEM package.
 
-## Current status
+## Current scope and status
 
-- Active target: round bells with round profiles. Chinese-bell research is detached and disabled by default.
-- `frequency_profile` remains the default objective; `clapper_acoustic` is experimental and its clapper settings are not calibrated to measured hardware.
-- Two-stage fast/FEM optimization is opt-in. Tested `m=0` modal correspondence is strong, but shortlist recall over the full search domain is not yet established.
-- Physical modal selection checks absolute frequency and numerical integrity; calibrated shape/family purity is not implemented.
-- `synth-contact` and `synth-clapper` adaptively expand modal requests toward a common absolute-frequency ceiling; coverage remains bounded by mesh resolution and the configured mode cap.
-- Contact-driven WAV files remain peak-normalized by default for compatibility. Use `--normalization none` for unclipped float32 proxy-level output when comparing scales; it is not calibrated SPL. See the scale-audio audit guide.
-- `BellSynthesis::bell_synthesis` is a separate SDK target for host applications using precomputed modal/acoustic boundary bundles.
+- Active line: round bells with round profiles. Chinese-bell work is isolated under `research/chinese_bell/` and excluded from the normal build.
+- Default optimization objective: `frequency_profile`. `clapper_acoustic` remains experimental and is not calibrated against measured hardware.
+- Orthodox and Western/European target profiles are separate JSON configurations. Their seed profiles are resampled to the configured `num_knots` count.
+- Geometry variables are normalized radii at equally spaced heights. Knot heights are currently fixed; increasing `num_knots` adds radial shape variables but does not make knot heights adaptive.
+- `synth-geometry` is a modal preview. `synth-contact` simulates a localized striker impact and directional radiation; the two paths are not interchangeable.
+- Peak-normalized audio is for auditioning. `--normalization none` preserves a relative float32 pressure-proxy level, not calibrated pascals or SPL.
+- Sorted-index target selection is still a provisional frequency-order convention, not a calibrated physical modal-family classifier.
 
-## 3D model export
+## Quick start
 
-Export a closed VRML 2.0 bell shell (circular or elliptical) from a geometry JSON file:
+Windows/MSYS2 UCRT64:
 
-```sh
-bell export-wrl bells/best_geometry.json --output bell.wrl --max-polygons 200000
+```bat
+build.cmd
+test.cmd
+run_orthodox_880.cmd
 ```
-
-The exporter writes meter-based coordinates and automatically reduces tessellation to stay within the polygon ceiling. See [Stage 23 VRML exporter](docs/STAGE23_VRML_3D_MODEL_GENERATOR.md) for options and limitations.
-
-## Build and test
-
-Windows/MSYS2 UCRT64: `build.cmd`, then `test.cmd`.
 
 Portable CMake:
 
@@ -34,26 +30,35 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-## Documentation
+The six `run_orthodox_*.cmd` and `run_western_*.cmd` launchers create isolated folders under `runs/`. Each run optimizes a geometry, writes `best_geometry.json`, creates audio in `audio/`, and exports a VRML 2.0 model in the sibling `model/` directory. The 3D model is always exported from that run’s own optimized `best_geometry.json`, never from the generic starter geometry in `bells/`. The launcher also attempts localized contact synthesis; that stage is computationally more expensive and its completion depends on mesh and modal-solver cost. The per-case result layout is `runs/<profile>_<frequency>Hz/{best_geometry.json,audio/,model/}`.
 
+## Documentation map
+
+- [Project guide](docs/PROJECT_GUIDE.md) — current architecture, configuration, geometry representation and command workflows.
+- [Russian run guide](docs/RUN_OPTIMIZATION_EXAMPLES_RU.md) — Windows launchers and output locations.
+- [Validation status](docs/VALIDATION.md) — verified results, limits and outstanding validation gates.
+- [Development workflow](docs/DEVELOPMENT.md) — change discipline and release checklist.
+- [Stage 26 maintenance review](docs/STAGE26_DOCUMENTATION_AND_CHAIN_REVIEW.md).
+- [Stage 27 architectural unification](docs/STAGE27_ARCHITECTURAL_UNIFICATION.md).
+- [Stage 28 versioned configuration contract](docs/STAGE28_VERSIONED_CONFIGURATION_CONTRACT.md).
+- [Stage 20 modal quality audit](docs/MODAL_SPECTRAL_QUALITY_AUDIT_STAGE20.md).
+- [Stage 21 mesh/contact audit](docs/STAGE21_ROUND_BELL_SCALE_MESH_CONTACT_AUDIT.md).
+- [Stage 22 modal truncation audit](docs/STAGE22_MODAL_TRUNCATION_FEEDBACK_AUDIT.md).
 - [Stage 23 VRML exporter](docs/STAGE23_VRML_3D_MODEL_GENERATOR.md).
-- [Project guide](docs/PROJECT_GUIDE.md) — supported commands, architecture, profiles, physics, synthesis and SDK.
-- [Validation status](docs/VALIDATION.md) — measured scale/energy results, test status and open gates.
-- [Development workflow](docs/DEVELOPMENT.md) — validation ladder, evidence retention and release checklist.
-- [Russian optimization examples](docs/RUN_OPTIMIZATION_EXAMPLES_RU.md).
-- [Consolidated historical numerical results](research/CONSOLIDATED_NUMERICAL_RESULTS.md).
-- [Bell-bronze damping reference](research/BELL_BRONZE_MODAL_DAMPING.md).
-- [Scale-dependent audio audit](research/scale_audio_audit/README.md) — four-scale case preparation and raw-level comparison.
+- [Stages 24–25 geometry and modal tracking](docs/STAGE24_MERIDIAN_ORTHODOX_PROFILE.md), [Stage 25](docs/STAGE25_SORTED_MODE_TRACKING_FIX.md).
+- [Consolidated numerical research](research/CONSOLIDATED_NUMERICAL_RESULTS.md), [bronze damping reference](research/BELL_BRONZE_MODAL_DAMPING.md), and [finite-distance radiation validation](research/FINITE_DISTANCE_MULTI_MODE_VALIDATION.md).
 
 ## Source layout
 
-- `src/core/` — geometry, materials, optimizer and candidate selection.
+- `src/core/` — geometry, materials, optimization and candidate evaluation.
 - `src/fem/` — cylindrical Q4 assembly, sparse eigensolver and modal evaluation.
-- `src/excitation/` — localized strike, hammer contact and internal clapper dynamics.
-- `src/acoustics/`, `src/audio/`, `src/synthesis/` — radiation, modal pressure and synthesis.
-- `src/commands/` — CLI workflows.
-- `src/export/` — independent 3D surface exporters.
-- `tests/` — contracts and numerical audits.
-- `research/round_bell_audit/` — reproducible round-bell research probes.
-- `research/scale_audio_audit/` — scale fixtures and raw audio comparison workflow.
-- `research/chinese_bell/` — detached, deferred research branch.
+- `src/excitation/` — localized striker, hammer contact and internal clapper dynamics.
+- `src/acoustics/`, `src/audio/`, `src/synthesis/` — radiation, pressure and WAV generation.
+- `src/commands/` — CLI commands.
+- `src/export/` — 3-D model export.
+- `tests/` — regression contracts and numerical audits.
+- `research/` — reproducible research fixtures and non-production investigations.
+
+### Architectural consistency
+
+The first shared contracts for geometry JSON loading, RK4 integration, and 2x2 singular values are documented in [Stage 27](docs/STAGE27_ARCHITECTURAL_UNIFICATION.md). Stage 30 centralizes geometric millimetre/metre conversions in [the shared physical-units contract](docs/STAGE30_SHARED_PHYSICAL_UNITS.md). Stage 28 adds a shared version validator for target, evolution, and synthesis JSON. CLI ownership, unit-conversion helpers, and run-script conventions remain staged work.

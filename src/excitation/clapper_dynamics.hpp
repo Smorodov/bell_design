@@ -6,6 +6,8 @@
 
 namespace BellOptimizer::Excitation {
 
+// All quantities are SI. Hertz stiffness k has units N/m^(3/2), because
+// F = k * penetration^(3/2); it is not a linear spring constant (N/m).
 struct ClapperDynamicsConfig {
     double mass_kg = 5.0;
     double moment_of_inertia_kg_m2 = 1.058;
@@ -22,6 +24,7 @@ struct ClapperDynamicsConfig {
     double maximum_duration_seconds = 0.25;
 };
 
+// Reported derived quantities use the same SI units as ClapperDynamicsConfig.
 struct ClapperScalingResult {
     double linear_scale = 1.0;
     double mass_kg = 0.0;

@@ -46,6 +46,7 @@ if not exist best_geometry.json (
   goto failed
 )
 if not exist audio mkdir audio
+if not exist model mkdir model
 
 echo.
 echo ===== MODAL SYNTHESIS PREVIEW =====
@@ -55,6 +56,17 @@ if not "%RC%"=="0" goto failed
 if not exist "audio\%PROFILE%_%FREQ%Hz_modal.wav" (
   echo ERROR: modal WAV was not created.
   set "RC=4"
+  goto failed
+)
+
+echo.
+echo ===== 3D MODEL EXPORT FROM OPTIMIZED GEOMETRY =====
+"%ROOT%build\bell.exe" export-wrl best_geometry.json --output "model\%PROFILE%_%FREQ%Hz.wrl" --max-polygons 200000
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" goto failed
+if not exist "model\%PROFILE%_%FREQ%Hz.wrl" (
+  echo ERROR: 3D model was not created.
+  set "RC=5"
   goto failed
 )
 
@@ -74,6 +86,8 @@ echo ===== COMPLETE =====
 echo Geometry: "%RUNDIR%\best_geometry.json"
 echo Audio files:
 dir /b audio\*.wav
+echo 3D model:
+echo   "%RUNDIR%\model\%PROFILE%_%FREQ%Hz.wrl"
 popd
 endlocal & exit /b 0
 

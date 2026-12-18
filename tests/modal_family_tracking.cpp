@@ -48,6 +48,23 @@ int main() {
     if (boundaryTraceSubspaceSimilarity(basis, unrelated) > 1e-8) return 6;
     if (boundaryTraceSubspaceSimilarity(basis, {{1,0,0,0},{2,0,0,0}}) >= 0.0) return 7;
 
+    // A near-degenerate pair with rotated individual eigenvectors is not
+    // identifiable mode-by-mode. The tracker must report ambiguity and must
+    // not commit an arbitrary shape-based permutation over solver frequency rank.
+    ModalData close_reference;
+    close_reference.modes.push_back(makeMode(11, 100.0, {1, 0}, {0, 1}));
+    close_reference.modes.push_back(makeMode(12, 100.5, {0, 1}, {1, 0}));
+    const double c45 = std::sqrt(0.5);
+    ModalData close_candidate;
+    close_candidate.modes.push_back(makeMode(22, 100.2, {c45, c45}, {c45, -c45}));
+    close_candidate.modes.push_back(makeMode(21, 100.3, {c45, -c45}, {c45, c45}));
+    const int original_first = close_candidate.modes[0].mode_number;
+    const int original_second = close_candidate.modes[1].mode_number;
+    const auto close_report = trackModalFamilies(close_reference, close_candidate);
+    if (!close_report.used_shape_tracking || !close_report.ambiguous) return 8;
+    if (close_candidate.modes[0].mode_number != original_first ||
+        close_candidate.modes[1].mode_number != original_second) return 9;
+
     std::cout << "modal_family_tracking: PASS"
               << " min_similarity=" << report.minimum_similarity
               << " mean_similarity=" << report.mean_similarity

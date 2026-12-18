@@ -46,3 +46,8 @@ The project root contains `export_model.cmd`. Run it without arguments to export
 ```bat
 export_model.cmd bells\best_geometry.json models\western_440.wrl 200000
 ```
+
+
+## Per-case model output (current workflow)
+
+The six profile/frequency launchers export each model beside that case's generated audio. For example, `run_orthodox_880.cmd` writes the optimized geometry to `runs/orthodox_880Hz/best_geometry.json`, audio files to `runs/orthodox_880Hz/audio/`, and the model to `runs/orthodox_880Hz/model/orthodox_880Hz.wrl`. The export command receives that exact run-local optimized geometry file. It does not read `bells/best_geometry.json`. This keeps Western/Orthodox profiles and different target frequencies isolated and prevents a model from being accidentally generated from a stale generic geometry.

@@ -58,6 +58,8 @@ BellGenerator::~BellGenerator() = default;
 void BellGenerator::setGeometry(const BellGeometry& geom) {
     geometry_ = geom;
     spline_.clear();
+    inverse_z_table_.clear();
+    inverse_r_table_.clear();
     is_mesh_built_ = false;
     mesh_data_.clear();
 }
@@ -68,7 +70,7 @@ void BellGenerator::setGeometry(const BellGeometry& geom) {
 bool BellGenerator::buildSpline() {
     const size_t n = geometry_.r_knots.size();
     if (n < 3) { logError("At least 3 knots required"); return false; }
-    std::vector<double> z_knots(n), r_knots(n);
+    std::vector<double> r_knots(n), z_knots(n);
     for (size_t i = 0; i < n; ++i) {
         z_knots[i] = geometry_.getKnotZ(i);
         r_knots[i] = geometry_.r_knots[i] * geometry_.R_mouth;
@@ -84,7 +86,31 @@ bool BellGenerator::buildSpline() {
             logError("Spline knots must be strictly increasing"); return false;
         }
     }
-    if (!spline_.build(z_knots, r_knots)) { logError("Failed to build cubic spline"); return false; }
+
+    // Store the meridian parametrically as z(r), not r(z). The physical
+    // tangent is horizontal when dz/dr=0, so clamping both endpoint slopes
+    // to zero enforces the requested crown-apex and mouth-lip tangencies.
+    if (!spline_.build_monotone_clamped(r_knots, z_knots)) {
+        logError("Failed to build endpoint-constrained meridian spline"); return false;
+    }
+    // A monotone inverse is required by radius(z). Reject any spline overshoot
+    // rather than silently creating a folded meridian or invalid shell.
+    constexpr int inverse_samples = 8192;
+    inverse_r_table_.resize(inverse_samples + 1);
+    inverse_z_table_.resize(inverse_samples + 1);
+    for (int i = 0; i <= inverse_samples; ++i) {
+        const double r = geometry_.R_mouth * static_cast<double>(i) / inverse_samples;
+        const double z = spline_.value(r);
+        if (i > 0 && (!(z > inverse_z_table_[static_cast<std::size_t>(i-1)]) ||
+                      (i < inverse_samples && !(spline_.derivative(r) > 0.0)))) {
+            inverse_r_table_.clear();
+            inverse_z_table_.clear();
+            logError("Meridian spline is not strictly monotone between endpoints");
+            return false;
+        }
+        inverse_r_table_[static_cast<std::size_t>(i)] = r;
+        inverse_z_table_[static_cast<std::size_t>(i)] = z;
+    }
     return true;
 }
 
@@ -156,19 +182,31 @@ double BellGenerator::getZfromS(double s) const {
 // РАДИУС, ПРОИЗВОДНАЯ, ТОЛЩИНА
 // ============================================================
 double BellGenerator::radius(double z) const {
-    if (!spline_.valid()) return 0.0;  // ДОБАВИЛИ ПРОВЕРКУ
+    if (!spline_.valid()) return 0.0;
     if (z <= 0.0) return 0.0;
     if (z >= geometry_.H) return geometry_.R_mouth;
-    return spline_.value(z);
+    if (inverse_z_table_.size() < 2 || inverse_r_table_.size() != inverse_z_table_.size())
+        return geometry_.R_mouth * z / geometry_.H;
+    const auto it = std::lower_bound(inverse_z_table_.begin(), inverse_z_table_.end(), z);
+    if (it == inverse_z_table_.begin()) return inverse_r_table_.front();
+    if (it == inverse_z_table_.end()) return inverse_r_table_.back();
+    const std::size_t hi = static_cast<std::size_t>(it - inverse_z_table_.begin());
+    const std::size_t lo = hi - 1;
+    const double dz = inverse_z_table_[hi] - inverse_z_table_[lo];
+    const double t = (dz > 0.0) ? (z - inverse_z_table_[lo]) / dz : 0.0;
+    return inverse_r_table_[lo] + t * (inverse_r_table_[hi] - inverse_r_table_[lo]);
 }
 
 double BellGenerator::derivative(double z) const {
-    if (!spline_.valid()) return 0.0;  // ДОБАВИЛИ ПРОВЕРКУ
-    if (z <= 0.0) return 0.0;
-    if (z >= geometry_.H) {
-        return spline_.derivative(geometry_.H);
-    }
-    return spline_.derivative(z);
+    if (!spline_.valid()) return 0.0;
+    const double r = radius(z);
+    const double dz_dr = spline_.derivative(r);
+    // The inverse derivative is singular at the exact horizontal-tangent
+    // endpoints. A large finite cap is used only for numerical integration
+    // and normal construction; the underlying geometric tangent is exact.
+    const double cap = 1.0e4 * geometry_.R_mouth / geometry_.H;
+    if (!(dz_dr > 1.0e-12)) return cap;
+    return std::min(cap, 1.0 / dz_dr);
 }
 
 double BellGenerator::getThicknessAt(double z) const {

@@ -1,2 +1,0 @@
-C:\msys64\ucrt64\bin\ar.exe qc libbell_validation.a CMakeFiles/bell_validation.dir/src/validation/nonaxisymmetric_reference.cpp.obj
-C:\msys64\ucrt64\bin\ranlib.exe libbell_validation.a

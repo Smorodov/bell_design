@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\rotational_reference_frame_audit.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\rotational_reference_frame_audit.dir/objects.a @CMakeFiles\rotational_reference_frame_audit.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\rotational_reference_frame_audit.dir/objects.a -Wl,--no-whole-archive -o rotational_reference_frame_audit.exe -Wl,--out-implib,librotational_reference_frame_audit.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\rotational_reference_frame_audit.dir\linkLibs.rsp

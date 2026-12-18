@@ -14,10 +14,11 @@ struct ModalTrackingReport {
     std::size_t matched_modes = 0;
 };
 
-// Reorders candidate modes so that modal-family identity follows normalized
-// outer-wall displacement shape rather than frequency rank alone. The reference
-// and candidate must have compatible outer-profile sampling. If shape data are
-// unavailable, the candidate is left in frequency order and the report says so.
+// Reorders candidate modes when normalized outer-wall displacement shapes
+// provide an unambiguous family assignment. Near-degenerate pairs with weak
+// individual correspondence are left in the solver's frequency order, because
+// their eigenvectors may rotate within a shared eigenspace. If shape data are
+// unavailable, the candidate is also left in frequency order.
 // Returns the minimum principal-angle cosine between two boundary-trace
 // subspaces. Each basis vector must use the same flattened radial/axial
 // sampling. Sign, scale and orthogonal rotations within either basis do not

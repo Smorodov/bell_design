@@ -2,6 +2,7 @@
 
 #include "bell_types.h"
 #include "simple_json.hpp"
+#include "config_schema.hpp"
 #include <cmath>
 #include <limits>
 #include <set>
@@ -59,9 +60,7 @@ inline void validate_targets(const TargetData& targets) {
 
 inline TargetData load(const Value& root) {
     if (!root.is_object()) throw std::runtime_error("target profile root must be an object");
-    const auto& version = required(root, "schema_version");
-    const double v = finite_number(version, "schema_version");
-    if (v != 2.0) throw std::runtime_error("unsupported target profile schema_version (expected 2; legacy profiles are not supported)");
+    bell::config::require_schema_version(root, 2, "target profile");
     TargetData out;
     out.profile_id = bell::json::string(root, "profile_id", "");
     out.display_name = bell::json::string(root, "display_name", out.profile_id);

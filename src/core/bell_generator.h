@@ -147,6 +147,8 @@ private:
     
     // Internal numerical primitives: no GSL dependency.
     BellMath::CubicSpline spline_;
+    std::vector<double> inverse_z_table_;
+    std::vector<double> inverse_r_table_;
 };
 
 #endif // BELL_GENERATOR_H

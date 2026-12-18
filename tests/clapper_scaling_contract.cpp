@@ -27,7 +27,21 @@ int main() {
     }
     if (!(small.hertz_stiffness_n_per_m_1_5 > 0.0) ||
         !close(small.hertz_stiffness_n_per_m_1_5 / one.hertz_stiffness_n_per_m_1_5, std::sqrt(0.2)) ||
+        !close(small.integration_step_seconds / one.integration_step_seconds, std::sqrt(0.2)) ||
+        !close(small.maximum_duration_seconds / one.maximum_duration_seconds, std::sqrt(0.2)) ||
         !close(one.mass_kg, 5.0) || !close(one.tip_radius_m, 0.035)) return 4;
+
+    // Independent Hertz dimensional check: E is converted from MPa to Pa;
+    // k=(4/3)*E_eff*sqrt(R), with units N/m^(3/2).
+    const double bellE = material.E * 1.0e6;
+    const double tipE = scaling.tip_young_modulus_pa;
+    const double effectiveE = 1.0 / ((1.0 - scaling.tip_poisson * scaling.tip_poisson) / tipE +
+                                     (1.0 - material.nu * material.nu) / bellE);
+    const double expectedHertz = (4.0 / 3.0) * effectiveE * std::sqrt(one.tip_radius_m);
+    if (!close(one.hertz_stiffness_n_per_m_1_5, expectedHertz)) {
+        std::cerr << "Hertz stiffness dimensional/unit contract mismatch\n";
+        return 6;
+    }
     if (makeScaledClapperDynamicsConfig(0.01, 0.0, scaling, material, small, nullptr)) {
         std::cerr << "unreasonable scale must be rejected\n";
         return 5;

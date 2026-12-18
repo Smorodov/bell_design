@@ -1,4 +1,5 @@
 #include "cylindrical_modal_tracking.hpp"
+#include "../math/singular_values_2x2.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -63,30 +64,7 @@ double normalized_cross(const std::vector<double>& x, const std::vector<double>&
     return absolute_value ? std::abs(value) : value;
 }
 
-double smallest_singular_value_2x2(double a, double b, double c, double d) {
-    // Singular values squared are the eigenvalues of C^T C. Avoid the
-    // trace^2 - 4*det^2 discriminant: when the singular values are close,
-    // that expression loses the small separation by cancellation. The same
-    // eigenvalue gap can be formed robustly as hypot(A-D, 2B) for the
-    // symmetric 2x2 matrix C^T C. Recover the smaller singular value from
-    // |det(C)| / sigma_max, which is also stable for nearly equal singular
-    // values.
-    const double col0 = std::hypot(a, c);
-    const double col1 = std::hypot(b, d);
-    const double cross = a*b + c*d;
-    const double trace = col0*col0 + col1*col1;
-    const double gap = std::hypot(col0*col0 - col1*col1, 2.0*cross);
-    const double det = a*d - b*c;
-    if (!(trace > 0.0) || !std::isfinite(trace) || !std::isfinite(gap) || !std::isfinite(det)) return 0.0;
-    const double lambda_max = 0.5 * (trace + gap);
-    if (!(lambda_max > 0.0) || !std::isfinite(lambda_max)) return 0.0;
-    const double sigma_max = std::sqrt(lambda_max);
-    const double sigma_min = std::abs(det) / sigma_max;
-    if (!std::isfinite(sigma_min)) return 0.0;
-    // Principal overlaps are cosines and therefore belong to [0, 1].  The
-    // upper clamp only removes harmless round-off above one.
-    return std::min(1.0, std::max(0.0, sigma_min));
-}
+
 
 } // namespace
 
@@ -122,7 +100,7 @@ double mass_weighted_subspace_similarity(
     const double c01 = dot_metric(a0, b1, metric_mass);
     const double c10 = dot_metric(a1, b0, metric_mass);
     const double c11 = dot_metric(a1, b1, metric_mass);
-    return smallest_singular_value_2x2(c00, c01, c10, c11);
+    return std::min(1.0, Math::smallestSingularValue2x2(c00, c01, c10, c11));
 }
 
 double mass_weighted_subspace_similarity(const CylindricalModalResult& a,

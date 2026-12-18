@@ -1,6 +1,7 @@
 #include "vrml_exporter.hpp"
 
 #include "../core/bell_generator.h"
+#include "../math/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -152,23 +153,23 @@ bool export_vrml2(const BellGeometry& geometry,
         for (std::size_t j = 0; j < segment_count; ++j) {
             const double angle = 2.0 * 3.14159265358979323846 *
                                  static_cast<double>(j) / segment_count;
-            vertices.push_back({point.r * std::cos(angle) / 1000.0,
-                                point.r * std::sin(angle) * q / 1000.0,
-                                point.z / 1000.0});
+            vertices.push_back({BellOptimizer::Units::millimetres_to_metres(point.r * std::cos(angle)),
+                                BellOptimizer::Units::millimetres_to_metres(point.r * std::sin(angle) * q),
+                                BellOptimizer::Units::millimetres_to_metres(point.z)});
             ids.push_back(vertices.size() - 1);
         }
         return ids;
     };
 
     // Single axis vertices avoid degenerate zero-radius rings at the crown.
-    vertices.push_back({0.0, 0.0, outer.front().z / 1000.0});
+    vertices.push_back({0.0, 0.0, BellOptimizer::Units::millimetres_to_metres(outer.front().z)});
     const std::size_t outer_axis = 0;
     std::vector<std::vector<std::size_t>> outer_rings;
     for (std::size_t i = 1; i < outer.size(); ++i) {
         outer_rings.push_back(add_ring(outer[i]));
     }
 
-    vertices.push_back({0.0, 0.0, inner.front().z / 1000.0});
+    vertices.push_back({0.0, 0.0, BellOptimizer::Units::millimetres_to_metres(inner.front().z)});
     const std::size_t inner_axis = vertices.size() - 1;
     std::vector<std::vector<std::size_t>> inner_rings;
     for (std::size_t i = 1; i < inner.size(); ++i) {

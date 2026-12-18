@@ -11,6 +11,7 @@
 #include "simple_json.hpp"
 #include "../excitation/meridional_influence.hpp"
 #include "../math/modal_coordinate_morphing.hpp"
+#include "../math/units.hpp"
 #include "../fem/cylindrical_modal_evaluator.hpp"
 #include "../fem/cylindrical_bell_model.hpp"
 #include "../excitation/clapper_modal_state_provider.hpp"
@@ -605,7 +606,23 @@ double EvolutionaryOptimizer::computeError(const ModalData& modal_data, const Be
         const double e = std::log(diameter_ratio / BellConstants::DIAMETER_RATIO_MAX);
         proportion_error += e * e;
     }
-    return freq_error + amp_error + proportion_error;
+    // A bell profile should leave the axis through a rounded crown and
+    // strengthen its flare toward the mouth. The parametric z(r) spline
+    // enforces horizontal endpoint tangents; this soft term discourages
+    // knot sequences that erase the crown roll-off or lower flare.
+    double profile_shape_error = 0.0;
+    if (geometry.r_knots.size() >= 4) {
+        const auto& r = geometry.r_knots;
+        const double top_slope = r[1] - r[0];
+        const double upper_body_slope = r[2] - r[1];
+        const double lower_slope = r.back() - r[r.size() - 2];
+        const double lower_body_slope = r[r.size() - 2] - r[r.size() - 3];
+        const double top_ratio = top_slope / std::max(1e-8, upper_body_slope);
+        const double flare_ratio = lower_slope / std::max(1e-8, lower_body_slope);
+        if (top_ratio < 1.15) profile_shape_error += std::pow(std::log(1.15 / std::max(1e-8, top_ratio)), 2);
+        if (flare_ratio < 1.15) profile_shape_error += std::pow(std::log(1.15 / std::max(1e-8, flare_ratio)), 2);
+    }
+    return freq_error + amp_error + proportion_error + 0.05 * profile_shape_error;
 }
 
 // ============================================================
@@ -683,7 +700,10 @@ double EvolutionaryOptimizer::evaluateCandidate(BellGeometry& geometry, ModalDat
                 return BellConstants::ERROR_INVALID;
 
             std::vector<Point2D> outer_profile_mm = final_model.mesh_si.outer_profile;
-            for (auto& point : outer_profile_mm) { point.r *= 1000.0; point.z *= 1000.0; }
+            for (auto& point : outer_profile_mm) {
+                point.r = Units::metres_to_millimetres(point.r);
+                point.z = Units::metres_to_millimetres(point.z);
+            }
             for (auto& mode : final_modes.modes) {
                 const auto field = Acoustics::buildDirectionalRadiationField(
                     mode, outer_profile_mm, evo_params_.clapper.listener_polar_rad, 1.0);
@@ -855,20 +875,22 @@ double EvolutionaryOptimizer::evaluateCandidate(BellGeometry& geometry, ModalDat
         }
     }
 
-    // Track modal identity only after the selected geometry path has produced
-    // its final modal set. Earlier tracking was silently undone by the direct
-    // elliptical FEM replacement and by the legacy morph's frequency sort.
-    // The reference is established from the first valid transformed solve and
-    // remains fixed during this optimization run.
+    // The frequency_profile target schema explicitly addresses modes by
+    // sorted_index (the CLI also reports "sorted mode N"). Therefore modal
+    // family continuation must remain diagnostic here: reordering raw_data by
+    // shape would silently change the meaning of every target index and could
+    // make a candidate look better by comparing the wrong frequency families.
+    // Run the tracker on a copy so it can report crossings/ambiguities without
+    // changing the solver's frequency-ranked sequence used below.
     if (!has_modal_reference_) {
         modal_reference_ = raw_data;
         has_modal_reference_ = !modal_reference_.modes.empty();
     } else {
-        const auto tracking = trackModalFamilies(modal_reference_, raw_data);
+        ModalData tracking_diagnostic = raw_data;
+        const auto tracking = trackModalFamilies(modal_reference_, tracking_diagnostic);
         if (tracking.used_shape_tracking && tracking.ambiguous) {
-            // Keep a physically valid candidate, but make the assignment
-            // uncertainty visible instead of silently treating rank as identity.
-            std::cout << "   ⚠️ Modal-family tracking: near-degenerate/ambiguous pair, "
+            std::cout << "   ⚠️ Modal-family tracking diagnostic: ambiguous near-degenerate pair; "
+                      << "sorted frequency order retained for sorted_index targets, "
                       << "min shape similarity=" << std::fixed << std::setprecision(3)
                       << tracking.minimum_similarity << "\n" << std::defaultfloat;
         }

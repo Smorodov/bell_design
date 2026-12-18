@@ -4,6 +4,7 @@
 #include "../core/bell_generator.h"
 #include "../core/modal_types.hpp"
 #include "../core/simple_json.hpp"
+#include "../core/bell_geometry_json.hpp"
 #include "../fem/cylindrical_bell_model.hpp"
 #include "../fem/cylindrical_modal_evaluator.hpp"
 #include "../excitation/hammer_contact.hpp"
@@ -33,21 +34,7 @@ using namespace BellOptimizer;
 constexpr double kPi = 3.1415926535897932384626433832795;
 
 
-BellGeometry loadGeometry(const std::string& filename) {
-    const auto data = bell::json::parse_file(filename);
-    const auto* g = data.find("geometry");
-    if (!g || !g->is_object()) throw std::runtime_error("geometry object is missing");
-    BellGeometry out;
-    out.H = bell::json::number(*g, "H", 1000.0);
-    out.R_mouth = bell::json::number(*g, "R_mouth", 500.0);
-    out.t_top = bell::json::number(*g, "t_top", 10.0);
-    out.t_bottom = bell::json::number(*g, "t_bottom", 30.0);
-    out.ellipticity = bell::json::number(*g, "ellipticity", 1.0);
-    const auto* knots = g->find("r_knots");
-    if (!knots || !knots->is_array()) throw std::runtime_error("r_knots are missing");
-    for (const auto& v : knots->array()) out.r_knots.push_back(v.number(0.0));
-    return out;
-}
+
 
 struct RenderMode { double omega, alpha, q0, v0; std::complex<double> radiation; };
 
@@ -132,6 +119,7 @@ int command_synthesize_contact(int argc, char* argv[]) {
         else if (a == "--duration") audioDuration = std::stod(value("--duration"));
         else if (a == "--sample-rate") sampleRate = std::stoi(value("--sample-rate"));
         else if (a == "--mesh-nodes") meshNodes = std::stoi(value("--mesh-nodes"));
+        else if (a == "--modal-max-modes") modalMaxModes = std::stoi(value("--modal-max-modes"));
         else if (a == "--normalization") normalizationMode = value("--normalization");
         else if (a == "--strike-azimuth-deg") strikeAzimuthDeg = std::stod(value("--strike-azimuth-deg"));
         else if (a == "--listener-polar-deg") listenerPolarDeg = std::stod(value("--listener-polar-deg"));
@@ -161,7 +149,7 @@ int command_synthesize_contact(int argc, char* argv[]) {
             !std::isfinite(listenerAzimuthDeg) || listenerPolarDeg < 0.0 || listenerPolarDeg > 180.0)
             throw std::invalid_argument("invalid strike height, decay, duration, sample rate, or mesh size");
 
-        const BellGeometry geometry = loadGeometry(geometryFile);
+        const BellGeometry geometry = loadBellGeometryJson(geometryFile);
         if (geometry.ellipticity < 0.999999)
             throw std::runtime_error("synth-contact currently requires circular geometry (ellipticity=1); non-axisymmetric point strike is not represented by this solver");
         BellMaterial material;
@@ -458,7 +446,7 @@ int command_synthesize_clapper(int argc, char* argv[]) {
             (!std::isfinite(structuralLossFactor) || !(structuralLossFactor > 0.0 && structuralLossFactor < 0.1)))
             throw std::invalid_argument("selected material preset has no measured structural loss factor; use --loss-factor only for an explicit sensitivity study");
 
-        const BellGeometry geometry = loadGeometry(geometryFile);
+        const BellGeometry geometry = loadBellGeometryJson(geometryFile);
         if (geometry.ellipticity < 0.999999)
             throw std::runtime_error("synth-clapper currently requires circular geometry; elliptical impact needs a 3D clapper path");
         BellMaterial material = materialPreset->material;

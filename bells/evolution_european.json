@@ -1,4 +1,5 @@
 {
+    "schema_version": 1,
     "population_size": 50,
     "generations": 50,
     "num_elite": 10,

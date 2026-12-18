@@ -1,5 +1,7 @@
 #include "clapper_dynamics.hpp"
+#include "math/units.hpp"
 #include "internal_clapper_geometry.hpp"
+#include "../math/rk4.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -131,19 +133,7 @@ struct System {
     }
 };
 
-State addScaled(const State& a, const State& b, double scale) {
-    State out(a.size());
-    for (std::size_t i = 0; i < a.size(); ++i) out[i] = a[i] + scale * b[i];
-    return out;
-}
-void rk4(System const& sys, State& s, double h) {
-    const State k1 = sys.derivative(s);
-    const State k2 = sys.derivative(addScaled(s, k1, 0.5 * h));
-    const State k3 = sys.derivative(addScaled(s, k2, 0.5 * h));
-    const State k4 = sys.derivative(addScaled(s, k3, h));
-    for (std::size_t i = 0; i < s.size(); ++i)
-        s[i] += h * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]) / 6.0;
-}
+
  } // namespace
 
 bool makeScaledClapperDynamicsConfig(
@@ -178,7 +168,7 @@ bool makeScaledClapperDynamicsConfig(
     const double inertia = p.reference_moment_of_inertia_kg_m2 * s * s * s * s * s;
     const double tip_length = p.reference_tip_length_m * s;
     const double tip_radius = p.reference_tip_radius_m * s;
-    const double bell_young_pa = bell_material.E * 1.0e6;
+    const double bell_young_pa = Units::megapascals_to_pascals(bell_material.E);
     const double effective_modulus = 1.0 / (
         (1.0 - p.tip_poisson * p.tip_poisson) / p.tip_young_modulus_pa +
         (1.0 - bell_material.nu * bell_material.nu) / bell_young_pa);
@@ -306,7 +296,7 @@ bool simulateInternalClapperContact(const ClapperDynamicsConfig& c,
         }
         const double energy = sys.energy(s);
         if (std::isfinite(energy)) maxEnergyError = std::max(maxEnergyError, std::abs(energy - e0) / e0);
-        if (n < steps) rk4(sys, s, h);
+        if (n < steps) Math::rk4Step(s, h, [&](const State& state) { return sys.derivative(state); });
     }
     return false; // no complete first-contact/separation event within the configured horizon
 }

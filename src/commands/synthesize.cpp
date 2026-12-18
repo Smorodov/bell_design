@@ -10,6 +10,7 @@
 #include "math_constants.hpp"
 #include "core/physical_modal_selection.hpp"
 #include "simple_json.hpp"
+#include "core/config_schema.hpp"
 
 
 
@@ -61,6 +62,7 @@ int command_synthesize(int argc, char* argv[]) {
         std::ifstream config_file("synthesis.json");
         if (config_file.is_open()) {
             const auto cfg = bell::json::parse_file("synthesis.json");
+            bell::config::require_schema_version(cfg, 1, "synthesis configuration");
 
             config.sample_rate = bell::json::integer(cfg, "sample_rate", 48000);
             config.oversample_factor = bell::json::integer(cfg, "oversample_factor", 4);
@@ -82,7 +84,7 @@ int command_synthesize(int argc, char* argv[]) {
         }
     } catch (const std::exception& e) {
         std::cerr << "❌ Ошибка чтения synthesis.json: " << e.what() << "\n";
-        std::cout << "   Используются значения по умолчанию\n";
+        return 2;
     }
 
     // Определяем основную частоту

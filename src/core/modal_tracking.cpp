@@ -205,12 +205,17 @@ ModalTrackingReport trackModalFamilies(const ModalData& reference,
     const auto assignment = maximumAssignment(score);
     if (assignment.size() < count) return report;
 
+    // Do not mutate candidate order until the complete assignment has been
+    // checked for ambiguity. Near-degenerate eigenvectors may rotate freely
+    // inside their eigenspace; an arbitrary one-to-one assignment must not be
+    // allowed to relabel frequency-ranked targets in that case.
     std::vector<ModalMode> tracked;
     tracked.reserve(m);
     std::vector<bool> used(m, false);
     std::size_t matched = 0;
     double min_similarity = 1.0;
     double sum_similarity = 0.0;
+    bool ambiguous_assignment = false;
 
     for (std::size_t ref = 0; ref < count; ++ref) {
         const int cj = assignment[ref];
@@ -229,11 +234,24 @@ ModalTrackingReport trackModalFamilies(const ModalData& reference,
         if (rf > 0.0 && cf > 0.0) {
             const double frequency_ratio = std::abs(cf / rf - 1.0);
             if (frequency_ratio < near_degenerate_frequency_ratio && similarity < 0.75)
-                report.ambiguous = true;
+                ambiguous_assignment = true;
         }
     }
 
     if (matched < count) return report;
+
+    report.used_shape_tracking = true;
+    report.matched_modes = matched;
+    report.minimum_similarity = min_similarity;
+    report.mean_similarity = sum_similarity / static_cast<double>(matched);
+    report.ambiguous = ambiguous_assignment || report.minimum_similarity < ambiguity_similarity;
+
+    // If a close-frequency pair has weak individual-shape correspondence, its
+    // basis is not physically identifiable mode-by-mode. Keep the solver's
+    // frequency order rather than committing a potentially arbitrary swap.
+    // The caller can then score the explicitly frequency-ranked target modes,
+    // while the warning records that family identity was unresolved.
+    if (report.ambiguous) return report;
 
     // Keep all untracked higher modes after the tracked modal families, in their
     // original solver order. This preserves deterministic behaviour without
@@ -242,12 +260,6 @@ ModalTrackingReport trackModalFamilies(const ModalData& reference,
         if (!used[j]) tracked.push_back(candidate.modes[j]);
     }
     candidate.modes = std::move(tracked);
-
-    report.used_shape_tracking = true;
-    report.matched_modes = matched;
-    report.minimum_similarity = min_similarity;
-    report.mean_similarity = sum_similarity / static_cast<double>(matched);
-    if (report.minimum_similarity < ambiguity_similarity) report.ambiguous = true;
     return report;
 }
 

@@ -42,9 +42,12 @@ public:
             add(610.0, 12.0, 36.0, {0.0, 0.12, 0.36, 0.70, 1.0});
             add(520.0, 10.0, 30.0, {0.0, 0.09, 0.28, 0.62, 1.0});
         } else if (family_ == "orthodox" || family_ == "russian_orthodox") {
-            add(540.0, 11.0, 38.0, {0.0, 0.10, 0.31, 0.65, 1.0});
-            add(600.0, 12.0, 42.0, {0.0, 0.12, 0.35, 0.68, 1.0});
-            add(500.0, 10.0, 36.0, {0.0, 0.09, 0.29, 0.63, 1.0});
+            // Russian/Orthodox silhouette prior: rounded crown, full shoulder/body,
+            // then a stronger lower flare into the mouth. Endpoint tangencies
+            // are imposed by BellGenerator's clamped meridian spline.
+            add(540.0, 11.0, 38.0, {0.0, 0.40, 0.463, 0.49, 0.55, 0.63, 0.73, 0.84, 1.0});
+            add(600.0, 12.0, 42.0, {0.0, 0.36, 0.417, 0.46, 0.53, 0.63, 0.75, 0.86, 1.0});
+            add(500.0, 10.0, 36.0, {0.0, 0.43, 0.50, 0.52, 0.57, 0.65, 0.76, 0.87, 1.0});
         } else {
             add(500.0, 10.0, 30.0, {0.0, 0.15, 0.40, 0.70, 1.0});
             add(600.0, 12.0, 35.0, {0.0, 0.12, 0.35, 0.65, 1.0});
@@ -100,7 +103,16 @@ double profile_score(const BellGeometry& g) {
     double max_second = 0.0;
     for (size_t i = 1; i + 1 < g.r_knots.size(); ++i)
         max_second = std::max(max_second, std::abs(g.r_knots[i + 1] - 2.0 * g.r_knots[i] + g.r_knots[i - 1]));
-    return std::exp(-3.0 * max_second);
+    const auto& r = g.r_knots;
+    const double first_slope = (r[1] - r[0]) * (r.size() - 1);
+    const double last_slope = (r.back() - r[r.size() - 2]) * (r.size() - 1);
+    // Large endpoint dr/dz approximates the required horizontal tangent in
+    // the physical meridian. The final interval must also flare more strongly
+    // than the middle body, without imposing a single historical silhouette.
+    const double endpoint = std::min(1.0, std::min(first_slope, last_slope) / 6.0);
+    const double mid_slope = (r[r.size()-2] - r[r.size()-3]) * (r.size()-1);
+    const double flare = range_score(last_slope / std::max(1e-6, mid_slope), 1.15, 4.0, 1.0);
+    return std::exp(-2.0 * max_second) * (0.65 + 0.20 * endpoint + 0.15 * flare);
 }
 
 } // namespace

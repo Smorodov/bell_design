@@ -1,4 +1,5 @@
 #include "finite_distance_radiation.hpp"
+#include "../math/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +54,7 @@ std::complex<double> evaluateFiniteDistanceRadiation(
         if (!(segmentLengthMm > 0.0)) continue;
         const double nr = dzMm / segmentLengthMm;
         const double nz = -drMm / segmentLengthMm;
-        const double subLength = segmentLengthMm * 1.0e-3 /
+        const double subLength = Units::millimetres_to_metres(segmentLengthMm) /
                                  static_cast<double>(meridionalSubdivisions);
 
         // Composite midpoint integration along each existing meridional
@@ -64,8 +65,8 @@ std::complex<double> evaluateFiniteDistanceRadiation(
         for (unsigned m = 0; m < meridionalSubdivisions; ++m) {
             const double t = (static_cast<double>(m) + 0.5) /
                              static_cast<double>(meridionalSubdivisions);
-            const double r = ((1.0 - t) * profile[j].r + t * profile[j + 1].r) * 1.0e-3;
-            const double z = ((1.0 - t) * profile[j].z + t * profile[j + 1].z) * 1.0e-3;
+            const double r = Units::millimetres_to_metres((1.0 - t) * profile[j].r + t * profile[j + 1].r);
+            const double z = Units::millimetres_to_metres((1.0 - t) * profile[j].z + t * profile[j + 1].z);
             if (!(r >= 0.0) || !std::isfinite(r) || !std::isfinite(z))
                 throw std::invalid_argument("invalid meridional profile coordinate");
 
