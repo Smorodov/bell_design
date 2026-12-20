@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\sparse_fem_solver_audit.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\sparse_fem_solver_audit.dir/objects.a @CMakeFiles\sparse_fem_solver_audit.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\sparse_fem_solver_audit.dir/objects.a -Wl,--no-whole-archive -o sparse_fem_solver_audit.exe -Wl,--out-implib,libsparse_fem_solver_audit.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\sparse_fem_solver_audit.dir\linkLibs.rsp

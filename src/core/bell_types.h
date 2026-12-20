@@ -6,6 +6,7 @@
 #include <string>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 
 // ============================================================
 // КОНСТАНТЫ (вынесенные магические числа)
@@ -127,6 +128,9 @@ struct BellMaterial {
 // ============================================================
 struct BellMeshConfig {
     int nNodes = 15;
+    // Number of Q4 elements through the wall thickness. One preserves the
+    // historical single-layer mesh; larger values refine the volume mesh.
+    int thicknessLayers = 1;
 };
 
 // ============================================================
@@ -155,6 +159,10 @@ struct BellMeshData {
     std::vector<Element> elements;
     std::vector<Point2D> outer_profile;
     std::vector<Point2D> inner_profile;
+    // Zero-based positions in nodes; explicit because multilayer meshes place
+    // intermediate rows between the two physical boundary surfaces.
+    std::vector<std::size_t> outer_boundary_node_indices;
+    std::vector<std::size_t> inner_boundary_node_indices;
     double total_arc_length = 0.0;
     double min_thickness = 0.0;
     double max_thickness = 0.0;
@@ -164,6 +172,8 @@ struct BellMeshData {
         elements.clear();
         outer_profile.clear();
         inner_profile.clear();
+        outer_boundary_node_indices.clear();
+        inner_boundary_node_indices.clear();
         total_arc_length = 0.0;
         min_thickness = 0.0;
         max_thickness = 0.0;
@@ -278,6 +288,12 @@ struct EvolutionParams {
     // "frequency_profile" preserves the established production objective.
     // "clapper_acoustic" opts into final-geometry FEM + physical clapper scoring.
     std::string objective_model = "frequency_profile";
+    // Optional soft penalty for acoustic modal groups not explicitly named by
+    // the target profile. The protected set is derived dynamically from every
+    // selector in TargetData; no fixed number/prefix of target modes is assumed.
+    bool unwanted_mode_suppression_enabled = false;
+    double unwanted_mode_suppression_weight = 0.25;
+    double unwanted_mode_relative_threshold = 0.05;
     ClapperScalingParams clapper;
 };
 

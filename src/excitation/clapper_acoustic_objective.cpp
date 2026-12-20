@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <vector>
 
 namespace BellOptimizer::Excitation {
@@ -69,8 +70,12 @@ bool build_modal_groups(const ClapperModalState& state, std::vector<ModalGroup>&
 bool evaluateClapperAcousticObjective(
     const ClapperModalState& state,
     const TargetData& targets,
-    ClapperAcousticObjectiveResult& result) {
+    ClapperAcousticObjectiveResult& result,
+    const ModalSuppressionConfig& suppression) {
     result = {};
+    if (!std::isfinite(suppression.weight) || suppression.weight < 0.0 ||
+        !std::isfinite(suppression.relative_threshold) || suppression.relative_threshold < 0.0)
+        return false;
     std::vector<ModalGroup> groups;
     if (!build_modal_groups(state, groups) ||
         targets.frequency_reference_mode_index >= groups.size() ||
@@ -95,6 +100,45 @@ bool evaluateClapperAcousticObjective(
     for (std::size_t i = 0; i < groups.size(); ++i)
         result.modal_amplitudes[i] = groups[i].pressure_norm / max_amplitude;
 
+    if (suppression.enabled && suppression.weight > 0.0) {
+        // Protect the exact set of modal groups referenced by the profile.
+        // This deliberately does not assume a contiguous prefix or a fixed
+        // target count; sparse and variable-length profiles are supported.
+        std::set<std::size_t> protected_modes;
+        protected_modes.insert(targets.frequency_reference_mode_index);
+        for (const auto& target : targets.frequency_targets) {
+            // Active selectors were range-checked by the scoring loop above;
+            // an inactive (zero-weight) out-of-band selector is ignored.
+            if (target.mode_index < groups.size()) protected_modes.insert(target.mode_index);
+        }
+        for (const auto& target : targets.amplitude_targets) {
+            if (target.mode_index < groups.size()) protected_modes.insert(target.mode_index);
+            if (target.reference_mode_index < groups.size()) protected_modes.insert(target.reference_mode_index);
+        }
+
+        double reference_amplitude = 0.0;
+        for (const std::size_t index : protected_modes) {
+            if (index >= groups.size()) return false;
+            reference_amplitude = std::max(reference_amplitude, groups[index].pressure_norm);
+        }
+        if (!finitePositive(reference_amplitude)) return false;
+
+        double squared_excess_sum = 0.0;
+        std::size_t unwanted_count = 0;
+        for (std::size_t i = 0; i < groups.size(); ++i) {
+            if (protected_modes.count(i) != 0) continue;
+            const double relative_amplitude = groups[i].pressure_norm / reference_amplitude;
+            const double excess = std::max(0.0, relative_amplitude - suppression.relative_threshold);
+            squared_excess_sum += excess * excess;
+            ++unwanted_count;
+        }
+        // RMS keeps the penalty scale stable as the adaptive modal solver
+        // returns a different number of modes for different candidates.
+        if (unwanted_count > 0)
+            result.unwanted_mode_error = suppression.weight *
+                std::sqrt(squared_excess_sum / static_cast<double>(unwanted_count));
+    }
+
     for (const auto& target : targets.amplitude_targets) {
         if (target.weight == 0.0) continue;
         if (target.mode_index >= groups.size() || target.reference_mode_index >= groups.size() ||
@@ -108,7 +152,7 @@ bool evaluateClapperAcousticObjective(
         result.amplitude_error += target.weight * error * error;
     }
 
-    result.total_error = result.frequency_error + result.amplitude_error;
+    result.total_error = result.frequency_error + result.amplitude_error + result.unwanted_mode_error;
     result.valid = std::isfinite(result.total_error);
     return result.valid;
 }

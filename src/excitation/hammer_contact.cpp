@@ -86,6 +86,7 @@ bool simulateHertzHammerContact(const HammerContactConfig& c,
     const double e0 = sys.energy(s);
     if (!(e0 > 0.0) || !std::isfinite(e0)) return false;
 
+    result.integration_step_seconds = h;
     result.initial_energy_joules = e0;
     result.striker_displacement_m.reserve(steps + 1);
     result.striker_velocity_m_per_s.reserve(steps + 1);

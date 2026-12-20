@@ -1,6 +1,7 @@
 #include "clapper_dynamics.hpp"
 #include "math/units.hpp"
 #include "internal_clapper_geometry.hpp"
+#include "hertz_contact.hpp"
 #include "../math/rk4.hpp"
 
 #include <algorithm>
@@ -169,10 +170,10 @@ bool makeScaledClapperDynamicsConfig(
     const double tip_length = p.reference_tip_length_m * s;
     const double tip_radius = p.reference_tip_radius_m * s;
     const double bell_young_pa = Units::megapascals_to_pascals(bell_material.E);
-    const double effective_modulus = 1.0 / (
-        (1.0 - p.tip_poisson * p.tip_poisson) / p.tip_young_modulus_pa +
-        (1.0 - bell_material.nu * bell_material.nu) / bell_young_pa);
-    const double hertz = (4.0 / 3.0) * effective_modulus * std::sqrt(tip_radius);
+    double hertz = 0.0;
+    if (!computeSphericalHertzStiffness(p.tip_young_modulus_pa, p.tip_poisson,
+                                        bell_young_pa, bell_material.nu,
+                                        tip_radius, hertz)) return false;
     const double omega = p.reference_initial_angular_velocity_rad_s / std::sqrt(s);
     // Preserve the dimensionless integration resolution under Froude scaling:
     // characteristic impact time scales as sqrt(length), so dt must do the same.

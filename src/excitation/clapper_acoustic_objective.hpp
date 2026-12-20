@@ -7,10 +7,19 @@
 
 namespace BellOptimizer::Excitation {
 
+struct ModalSuppressionConfig {
+    bool enabled = false;
+    double weight = 0.25;
+    // Unlisted modal groups below this pressure ratio to the strongest
+    // explicitly configured target group incur no penalty.
+    double relative_threshold = 0.05;
+};
+
 struct ClapperAcousticObjectiveResult {
     bool valid = false;
     double frequency_error = 0.0;
     double amplitude_error = 0.0;
+    double unwanted_mode_error = 0.0;
     double total_error = 1.0e9;
     // Normalized root-sum-square amplitudes, one value per modal group.
     std::vector<double> modal_amplitudes;
@@ -24,6 +33,7 @@ struct ClapperAcousticObjectiveResult {
 bool evaluateClapperAcousticObjective(
     const ClapperModalState& state,
     const TargetData& targets,
-    ClapperAcousticObjectiveResult& result);
+    ClapperAcousticObjectiveResult& result,
+    const ModalSuppressionConfig& suppression = {});
 
 } // namespace BellOptimizer::Excitation

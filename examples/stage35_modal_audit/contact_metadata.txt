@@ -1,0 +1,36 @@
+BellOptimizer contact-driven modal audio
+Geometry: /mnt/data/bell_stage35_smoke/geometry.json
+Mesh nodes: 17
+Modes used: 32
+Adaptive modal solves: 1
+Modal request at final solve: 24
+Maximum returned modal frequency Hz: 1264.33
+Requested synthesis ceiling Hz: 20000
+Synthesis frequency band covered: no; modal cap reached
+Strike height fraction: 0.72
+Finite contact patch Gaussian sigma m: 0.012
+Maximum azimuthal harmonic order: 4
+Decay model: structural-loss
+Structural loss factor: 0.002
+Strike azimuth deg: 0
+Listener polar deg from bell axis: 30
+Listener azimuth deg: 0
+Striker mass kg: 0.045
+Striker velocity m/s: 1.2
+Hertz stiffness N/m^1.5: 2e+07
+Contact duration s: 0.001078
+Peak force N: 184.072
+Initial striker energy J: 0.0324
+Bell modal energy at release J: 0.000129001
+Striker kinetic energy at release J: 0.032271
+Bell energy transfer fraction: 0.00398152
+Raw acoustic peak proxy: 0.621197
+Raw acoustic RMS proxy: 0.0800076
+Peak normalization gain: 1
+Contact energy relative error: 3.39072e-08
+T60 s: 5
+Sample rate Hz: 48000
+Output normalization: none (float32 raw proxy level; not calibrated SPL)
+Excitation scope: full real Fourier basis m=0..3 evaluated at strike azimuth 0 deg
+Radiation: directional far-field surface integral at elevation 30 deg from bell axis, azimuth 0 deg; linear acoustic far-field approximation, not calibrated SPL
+Modal frequencies Hz: 132.342 132.342 273.904 273.904 316.412 316.412 414.279 414.279 437.862 451.188 451.188 568.954 568.954 732.975 732.975 733.149 733.149 774.144 869.288 891.104 891.104 896.253 896.253 982.421 982.421 991.107 991.107 996.575 1066.97 1066.97 1178.84 1264.33

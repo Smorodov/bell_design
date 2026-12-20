@@ -378,35 +378,50 @@ void BellGenerator::computeInnerProfile(const std::vector<double>& n_r, const st
 // СБОРКА СЕТКИ
 // ============================================================
 void BellGenerator::assembleMesh() {
-    int n = config_.nNodes;
+    const int profile_count = config_.nNodes;
+    const int layers = config_.thicknessLayers;
+    const std::size_t row_count = static_cast<std::size_t>(layers) + 1u;
+    const std::size_t node_count = static_cast<std::size_t>(profile_count) * row_count;
     mesh_data_.nodes.clear();
-    mesh_data_.nodes.reserve(2 * n);
+    mesh_data_.nodes.reserve(node_count);
     mesh_data_.elements.clear();
-    mesh_data_.elements.reserve(n - 1);
-    
-    for (int i = 0; i < n; ++i) {
-        Node node;
-        node.id = i + 1;
-        node.r = mesh_data_.outer_profile[i].r;
-        node.z = mesh_data_.outer_profile[i].z;
-        mesh_data_.nodes.push_back(node);
+    mesh_data_.elements.reserve(static_cast<std::size_t>(profile_count - 1) *
+                                static_cast<std::size_t>(layers));
+    mesh_data_.outer_boundary_node_indices.clear();
+    mesh_data_.inner_boundary_node_indices.clear();
+    mesh_data_.outer_boundary_node_indices.reserve(static_cast<std::size_t>(profile_count));
+    mesh_data_.inner_boundary_node_indices.reserve(static_cast<std::size_t>(profile_count));
+
+    // Rows are ordered from the outer wall to the inner wall. The first and
+    // last rows are explicitly recorded as physical boundaries; consumers must
+    // not infer the inner boundary as `outer_count + k` for multilayer meshes.
+    for (int layer = 0; layer <= layers; ++layer) {
+        const double alpha = static_cast<double>(layer) / static_cast<double>(layers);
+        for (int i = 0; i < profile_count; ++i) {
+            const auto& outer = mesh_data_.outer_profile[static_cast<std::size_t>(i)];
+            const auto& inner = mesh_data_.inner_profile[static_cast<std::size_t>(i)];
+            Node node;
+            node.id = static_cast<int>(mesh_data_.nodes.size()) + 1;
+            node.r = outer.r + alpha * (inner.r - outer.r);
+            node.z = outer.z + alpha * (inner.z - outer.z);
+            const std::size_t index = mesh_data_.nodes.size();
+            mesh_data_.nodes.push_back(node);
+            if (layer == 0) mesh_data_.outer_boundary_node_indices.push_back(index);
+            if (layer == layers) mesh_data_.inner_boundary_node_indices.push_back(index);
+        }
     }
-    
-    for (int i = 0; i < n; ++i) {
-        Node node;
-        node.id = i + 1 + n;
-        node.r = mesh_data_.inner_profile[i].r;
-        node.z = mesh_data_.inner_profile[i].z;
-        mesh_data_.nodes.push_back(node);
-    }
-    
-    for (int i = 0; i < n - 1; ++i) {
-        Element elem;
-        elem.n1 = i + 1 + n;
-        elem.n2 = i + 1;
-        elem.n3 = i + 2;
-        elem.n4 = i + 2 + n;
-        mesh_data_.elements.push_back(elem);
+
+    for (int layer = 0; layer < layers; ++layer) {
+        const int outer_row = layer * profile_count;
+        const int inner_row = (layer + 1) * profile_count;
+        for (int i = 0; i < profile_count - 1; ++i) {
+            Element elem;
+            elem.n1 = inner_row + i + 1;
+            elem.n2 = outer_row + i + 1;
+            elem.n3 = outer_row + i + 2;
+            elem.n4 = inner_row + i + 2;
+            mesh_data_.elements.push_back(elem);
+        }
     }
 }
 
@@ -727,6 +742,13 @@ bool BellGenerator::buildProfilesOnly(std::string* error_out) {
 bool BellGenerator::buildMesh(GeometryValidationResult* validation_out) {
     mesh_data_.clear();
     is_mesh_built_ = false;
+    if (config_.nNodes < 2 || config_.thicknessLayers < 1 || config_.thicknessLayers > 64) {
+        if (validation_out) {
+            validation_out->passed = false;
+            validation_out->reason = "Mesh requires nNodes >= 2 and thicknessLayers in [1,64]";
+        }
+        return false;
+    }
     
     auto validation = validateGeometry();
     if (validation_out) *validation_out = validation;

@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\round_bell_consistent_mass_subspace_probe.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\round_bell_consistent_mass_subspace_probe.dir/objects.a @CMakeFiles\round_bell_consistent_mass_subspace_probe.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\round_bell_consistent_mass_subspace_probe.dir/objects.a -Wl,--no-whole-archive -o round_bell_consistent_mass_subspace_probe.exe -Wl,--out-implib,libround_bell_consistent_mass_subspace_probe.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\round_bell_consistent_mass_subspace_probe.dir\linkLibs.rsp

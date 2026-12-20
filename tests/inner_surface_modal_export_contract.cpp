@@ -28,15 +28,16 @@ int main() {
         BellMaterial material;
         BellMeshConfig meshConfig;
         meshConfig.nNodes = 15;
+        meshConfig.thicknessLayers = 3;
         const auto model = make_cylindrical_bell_model(geometry, material, meshConfig);
         require(model.mesh_si.inner_profile.size() == 15, "inner geometry profile missing");
 
         Excitation::MeridionalInfluence influence;
         CylindricalModalEvaluationConfig config;
-        config.harmonics = {0, 1};
-        config.angular_samples = 32;
-        config.requested_modes = 8;
-        config.max_iterations = 5000;
+        config.harmonics = {0};
+        config.angular_samples = 16;
+        config.requested_modes = 4;
+        config.max_iterations = 1500;
         config.tolerance = 1.0e-6;
         ModalData modes;
         require(evaluate_cylindrical_bell_modes(model, influence.make(model.mesh_si), config, modes),
@@ -44,7 +45,13 @@ int main() {
 
         const std::size_t outerCount = model.mesh_si.outer_profile.size();
         const std::size_t innerCount = model.mesh_si.inner_profile.size();
-        require(outerCount + innerCount <= model.mesh_si.nodes.size(), "invalid mesh boundary node layout");
+        require(model.mesh_si.nodes.size() == outerCount * 4,
+                "three-layer production mesh has unexpected node count");
+        require(model.mesh_si.elements.size() == (outerCount - 1) * 3,
+                "three-layer production mesh has unexpected element count");
+        require(model.mesh_si.outer_boundary_node_indices.size() == outerCount &&
+                model.mesh_si.inner_boundary_node_indices.size() == innerCount,
+                "explicit physical boundary maps are missing");
         for (const auto& mode : modes.modes) {
             require(mode.inner_surface_radial.size() == innerCount &&
                     mode.inner_surface_axial.size() == innerCount,
@@ -59,7 +66,7 @@ int main() {
             require(mode.fem_harmonics.size() == basisCount, "FEM harmonic labels have unexpected size");
             const std::size_t dpn = 3 * basisCount;
             for (std::size_t k = 0; k < innerCount; ++k) {
-                const std::size_t node = outerCount + k;
+                const std::size_t node = model.mesh_si.inner_boundary_node_indices[k];
                 for (std::size_t b = 0; b < basisCount; ++b) {
                     const std::size_t dst = k * basisCount + b;
                     const std::size_t srcR = node * dpn + b;

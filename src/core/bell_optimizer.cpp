@@ -745,7 +745,11 @@ double EvolutionaryOptimizer::evaluateCandidate(BellGeometry& geometry, ModalDat
             state.inner_profile_si = final_model.mesh_si.inner_profile;
             state.excitation = std::move(excitation);
             Excitation::ClapperAcousticObjectiveResult acoustic_score;
-            if (!Excitation::evaluateClapperAcousticObjective(state, targets_, acoustic_score)) {
+            Excitation::ModalSuppressionConfig suppression;
+            suppression.enabled = evo_params_.unwanted_mode_suppression_enabled;
+            suppression.weight = evo_params_.unwanted_mode_suppression_weight;
+            suppression.relative_threshold = evo_params_.unwanted_mode_relative_threshold;
+            if (!Excitation::evaluateClapperAcousticObjective(state, targets_, acoustic_score, suppression)) {
                 std::cerr << "[clapper-objective] acoustic target evaluation failed\n";
                 return BellConstants::ERROR_INVALID;
             }

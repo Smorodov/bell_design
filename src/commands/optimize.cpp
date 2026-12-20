@@ -134,6 +134,23 @@ int command_optimize(int argc, char** argv) {
         evo.objective_model = bell::json::string(data, "objective_model", "frequency_profile");
         if (evo.objective_model != "frequency_profile" && evo.objective_model != "clapper_acoustic")
             throw std::runtime_error("objective_model must be 'frequency_profile' or 'clapper_acoustic'");
+        if (const auto* suppression = data.find("unwanted_mode_suppression")) {
+            if (!suppression->is_object())
+                throw std::runtime_error("unwanted_mode_suppression must be an object");
+            evo.unwanted_mode_suppression_enabled =
+                bell::json::boolean(*suppression, "enabled", false);
+            evo.unwanted_mode_suppression_weight =
+                bell::json::number(*suppression, "weight", evo.unwanted_mode_suppression_weight);
+            evo.unwanted_mode_relative_threshold =
+                bell::json::number(*suppression, "relative_threshold", evo.unwanted_mode_relative_threshold);
+        }
+        if (!std::isfinite(evo.unwanted_mode_suppression_weight) ||
+            evo.unwanted_mode_suppression_weight < 0.0 ||
+            !std::isfinite(evo.unwanted_mode_relative_threshold) ||
+            evo.unwanted_mode_relative_threshold < 0.0)
+            throw std::runtime_error("unwanted_mode_suppression weight and relative_threshold must be finite and non-negative");
+        if (evo.unwanted_mode_suppression_enabled && evo.objective_model != "clapper_acoustic")
+            throw std::runtime_error("unwanted_mode_suppression requires objective_model='clapper_acoustic'");
         if (evo.objective_model == "clapper_acoustic" && evo.optimize_ellipticity)
             throw std::runtime_error("clapper_acoustic currently supports round bells only; set optimize_ellipticity=false");
         if (const auto* clapper = data.find("clapper")) {
@@ -189,6 +206,12 @@ int command_optimize(int argc, char** argv) {
     std::cout << "============================================================\n\n";
     
     std::cout << "  Objective model: " << evo.objective_model << "\n";
+    std::cout << "  Unwanted-mode suppression: "
+              << (evo.unwanted_mode_suppression_enabled ? "enabled" : "disabled");
+    if (evo.unwanted_mode_suppression_enabled)
+        std::cout << " (weight=" << evo.unwanted_mode_suppression_weight
+                  << ", relative threshold=" << evo.unwanted_mode_relative_threshold << ")";
+    std::cout << "\n";
     std::cout << "  Round two-stage optimization: "
               << (evo.enable_round_two_stage_optimization ? "enabled" : "disabled")
               << " (FEM shortlist=" << evo.round_two_stage_shortlist_size << ")\n";

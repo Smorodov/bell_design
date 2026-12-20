@@ -637,6 +637,18 @@ bool InternalModalSolver::solve(const ModalProblem& problem, ModalData& result) 
 
         const auto& profile = problem.mesh.outer_profile;
         const size_t outer_count = profile.size();
+        std::vector<std::size_t> outer_node_indices = problem.mesh.outer_boundary_node_indices;
+        if (outer_node_indices.empty()) {
+            // Compatibility for legacy/test meshes with the historical layout.
+            outer_node_indices.resize(outer_count);
+            for (size_t k = 0; k < outer_count; ++k) outer_node_indices[k] = k;
+        }
+        if (outer_node_indices.size() != outer_count ||
+            std::any_of(outer_node_indices.begin(), outer_node_indices.end(),
+                        [&](size_t index) { return index >= mesh.nodes.size(); })) {
+            if (!quiet_) std::cerr << "Internal FEM: invalid outer boundary node map\n";
+            return false;
+        }
         std::vector<int> full_to_free(static_cast<size_t>(ndof_full), -1);
         for (int ri = 0; ri < n; ++ri) full_to_free[static_cast<size_t>(free_dof[ri])] = ri;
 
@@ -698,8 +710,9 @@ bool InternalModalSolver::solve(const ModalProblem& problem, ModalData& result) 
             mode.outer_surface_radial.assign(profile.size(), 0.0);
             mode.outer_surface_axial.assign(profile.size(), 0.0);
             for (size_t k = 0; k < profile.size(); ++k) {
-                const int rr = full_to_free[2 * k];
-                const int zz = full_to_free[2 * k + 1];
+                const size_t node = outer_node_indices[k];
+                const int rr = full_to_free[2 * node];
+                const int zz = full_to_free[2 * node + 1];
                 mode.outer_surface_radial[k] = (rr >= 0) ? phi[static_cast<size_t>(rr)] : 0.0;
                 mode.outer_surface_axial[k] = (zz >= 0) ? phi[static_cast<size_t>(zz)] : 0.0;
             }
@@ -733,8 +746,8 @@ bool InternalModalSolver::solve(const ModalProblem& problem, ModalData& result) 
                     break;
                 }
 
-                const size_t node0 = k;
-                const size_t node1 = k + 1;
+                const size_t node0 = outer_node_indices[k];
+                const size_t node1 = outer_node_indices[k + 1];
                 const int r0 = full_to_free[2 * node0];
                 const int z0 = full_to_free[2 * node0 + 1];
                 const int r1 = full_to_free[2 * node1];

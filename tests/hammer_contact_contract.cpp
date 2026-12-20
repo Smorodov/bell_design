@@ -27,6 +27,9 @@ int main() {
     assert(coarseOk);
     if (!coarseOk) return 1;
     assert(coarse.striker_displacement_m.size() > 1000);
+    const double expectedStep = c.duration_seconds /
+        std::ceil(c.duration_seconds / c.integration_step_seconds);
+    assert(std::abs(coarse.integration_step_seconds - expectedStep) < 1.0e-15);
     assert(coarse.modal_displacement.size() == modes.size());
     assert(coarse.modal_velocity.size() == modes.size());
     assert(coarse.modal_velocity[0].size() == coarse.contact_force_n.size());

@@ -9,6 +9,7 @@
 #include "../fem/cylindrical_modal_evaluator.hpp"
 #include "../excitation/hammer_contact.hpp"
 #include "../excitation/clapper_dynamics.hpp"
+#include "../excitation/hertz_contact.hpp"
 #include "../excitation/modal_decay.hpp"
 #include "../excitation/meridional_influence.hpp"
 #include "../acoustics/directional_radiation.hpp"
@@ -16,6 +17,7 @@
 #include "../audio/modal_pressure_synthesis.hpp"
 #include "../acoustics/listener_geometry.hpp"
 #include "../acoustics/finite_distance_radiation.hpp"
+#include "../math/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -39,7 +41,9 @@ constexpr double kPi = 3.1415926535897932384626433832795;
 struct RenderMode { double omega, alpha, q0, v0; std::complex<double> radiation; };
 
 struct AdaptiveModalReport {
-    int requested_modes = 0;
+    int requested_modes = 0; // target number of modes to expose to synthesis
+    int fem_seed_modes = 0;  // lower FEM request after accounting for evaluator guard candidates
+    int returned_modes = 0;
     int solve_count = 0;
     double maximum_frequency_hz = 0.0;
     bool frequency_ceiling_reached = false;
@@ -55,7 +59,13 @@ bool evaluateAdaptiveModalBand(const FEM::CylindricalBellModel& model,
         maximum_requested_modes < config.requested_modes) return false;
     const int initial = config.requested_modes;
     for (int request = initial; ; request = std::min(maximum_requested_modes, request * 2)) {
+        // The cylindrical evaluator itself adds 12 guard candidates before
+        // filtering invalid/near-null eigenpairs. Request the full synthesis
+        // target here; subtracting the guard count caused the solver to inspect
+        // only `request` global eigenpairs and could leave the audible band
+        // under-filled (e.g. 14 usable modes for a target of 20).
         config.requested_modes = request;
+        report.fem_seed_modes = config.requested_modes;
         ++report.solve_count;
         ModalData candidate;
         if (!FEM::evaluate_cylindrical_bell_modes(model, influence, config, candidate)) {
@@ -63,8 +73,22 @@ bool evaluateAdaptiveModalBand(const FEM::CylindricalBellModel& model,
             report.expansion_failed = true;
             break; // Keep the last complete lower-band solution.
         }
+        // Keep the requested number of lowest physical modes, but never split
+        // a numerically degenerate Fourier eigenspace at the boundary.
+        if (candidate.modes.size() > static_cast<std::size_t>(request)) {
+            std::size_t keep = static_cast<std::size_t>(request);
+            const double boundary = candidate.modes[keep - 1u].frequency_hz;
+            while (keep < candidate.modes.size()) {
+                const double next = candidate.modes[keep].frequency_hz;
+                const double scale = std::max({1.0, std::abs(boundary), std::abs(next)});
+                if (std::abs(next - boundary) > 1.0e-7 * scale) break;
+                ++keep;
+            }
+            candidate.modes.resize(keep);
+        }
         result = std::move(candidate);
         report.requested_modes = request;
+        report.returned_modes = static_cast<int>(result.modes.size());
         report.maximum_frequency_hz = 0.0;
         for (const auto& mode : result.modes)
             if (std::isfinite(mode.frequency_hz))
@@ -89,6 +113,50 @@ double fourierValue(const std::vector<double>& values, std::size_t point,
     return result;
 }
 
+// Gaussian finite-area contact patch. The same normalized spatial weighting is
+// used for contact displacement and generalized modal force, preserving
+// reciprocity and avoiding the unphysical broadband coupling of a Dirac strike.
+double finitePatchNormalCoupling(const ModalMode& mode,
+                                 const std::vector<Point2D>& profile,
+                                 std::size_t strikeIndex, double strikeAzimuth,
+                                 double sigmaMeters) {
+    if (!(sigmaMeters > 0.0) || profile.size() < 2) return 0.0;
+    constexpr int azimuthSamples = 96;
+    const double dphi = 2.0 * kPi / azimuthSamples;
+    std::vector<double> arc(profile.size(), 0.0);
+    for (std::size_t i = 1; i < profile.size(); ++i)
+        arc[i] = arc[i - 1] + BellOptimizer::Units::millimetres_to_metres(
+            std::hypot(profile[i].r - profile[i - 1].r, profile[i].z - profile[i - 1].z));
+    const double r0 = BellOptimizer::Units::millimetres_to_metres(profile[strikeIndex].r);
+    double weighted = 0.0, weightSum = 0.0;
+    const std::size_t basisCount = mode.outer_surface_harmonics.size();
+    if (basisCount == 0 || mode.outer_surface_fourier_radial.size() != profile.size() * basisCount ||
+        mode.outer_surface_fourier_axial.size() != profile.size() * basisCount) return 0.0;
+    for (std::size_t j = 0; j + 1 < profile.size(); ++j) {
+        const double dr = profile[j + 1].r - profile[j].r;
+        const double dz = profile[j + 1].z - profile[j].z;
+        const double ds = std::hypot(dr, dz);
+        if (!(ds > 0.0)) continue;
+        const double r = BellOptimizer::Units::millimetres_to_metres(0.5 * (profile[j].r + profile[j + 1].r));
+        const double zArc = 0.5 * (arc[j] + arc[j + 1]);
+        const double nr = dz / ds, nz = -dr / ds;
+        const double dsM = BellOptimizer::Units::millimetres_to_metres(ds);
+        for (int a = 0; a < azimuthSamples; ++a) {
+            const double angle = (a + 0.5) * dphi;
+            double da = std::remainder(angle - strikeAzimuth, 2.0 * kPi);
+            const double distance2 = (zArc - arc[strikeIndex]) * (zArc - arc[strikeIndex]) + r0 * r0 * da * da;
+            const double w = std::exp(-0.5 * distance2 / (sigmaMeters * sigmaMeters)) * r * dsM * dphi;
+            // Evaluate at the patch quadrature angle rather than only at its centre.
+            const double ur = 0.5 * (fourierValue(mode.outer_surface_fourier_radial, j, profile.size(), mode.outer_surface_harmonics, angle) +
+                                     fourierValue(mode.outer_surface_fourier_radial, j + 1, profile.size(), mode.outer_surface_harmonics, angle));
+            const double uz = 0.5 * (fourierValue(mode.outer_surface_fourier_axial, j, profile.size(), mode.outer_surface_harmonics, angle) +
+                                     fourierValue(mode.outer_surface_fourier_axial, j + 1, profile.size(), mode.outer_surface_harmonics, angle));
+            weighted += w * (ur * nr + uz * nz);
+            weightSum += w;
+        }
+    }
+    return weightSum > 0.0 ? weighted / weightSum : 0.0;
+}
 
 }
 
@@ -96,10 +164,13 @@ int command_synthesize_contact(int argc, char* argv[]) {
     std::string geometryFile = "best_geometry.json", output = "bell_contact.wav", workdir;
     double strikeHeight = 0.72, strikerMass = 0.045, strikerVelocity = 1.2;
     double hertzStiffness = 2.0e7, contactStep = 2.0e-6, contactDuration = 0.025;
-    double t60 = 5.0, audioDuration = 6.0;
+    double t60 = 5.0, audioDuration = 6.0, contactPatchRadius = 0.012, structuralLossFactor = 0.002;
+    double modalMaxFrequencyHz = 0.0; // 0 keeps the legacy Nyquist/20 kHz ceiling.
+    std::string decayModelName = "fixed-t60";
+    int maxAzimuthalHarmonic = 8;
     double strikeAzimuthDeg = 0.0, listenerPolarDeg = 30.0, listenerAzimuthDeg = 0.0;
     std::string normalizationMode = "peak";
-    int sampleRate = 48000, meshNodes = 71, modalMaxModes = 192;
+    int sampleRate = 48000, meshNodes = 71, meshThicknessLayers = 1, modalMaxModes = 20;
     bool geometrySet = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -109,7 +180,7 @@ int command_synthesize_contact(int argc, char* argv[]) {
         };
         if (a == "--help" || a == "-h") {
             std::cout << "Usage: bell synth-contact [geometry.json] [--output file.wav] [--strike-height 0..1] "
-                         "[--t60 seconds] [--duration seconds] [--sample-rate hz] [--mesh-nodes n] [--modal-max-modes n] [--normalization peak|none] [--strike-azimuth-deg deg] [--listener-polar-deg deg] [--listener-azimuth-deg deg] [--workdir dir]\n"
+                         "[--t60 seconds] [--duration seconds] [--sample-rate hz] [--mesh-nodes n] [--thickness-layers n] [--modal-max-modes n] [--modal-max-frequency-hz hz] [--normalization peak|none] [--contact-patch-radius m] [--max-azimuthal-harmonic n] [--decay-model fixed-t60|structural-loss] [--loss-factor eta] [--strike-azimuth-deg deg] [--listener-polar-deg deg] [--listener-azimuth-deg deg] [--workdir dir]\n"
                          "Fourier-resolved localized strike and directional far-field modal radiation; --normalization none writes float32 proxy levels, not calibrated SPL.\n";
             return 0;
         } else if (a == "--output") output = value("--output");
@@ -119,7 +190,9 @@ int command_synthesize_contact(int argc, char* argv[]) {
         else if (a == "--duration") audioDuration = std::stod(value("--duration"));
         else if (a == "--sample-rate") sampleRate = std::stoi(value("--sample-rate"));
         else if (a == "--mesh-nodes") meshNodes = std::stoi(value("--mesh-nodes"));
+        else if (a == "--thickness-layers") meshThicknessLayers = std::stoi(value("--thickness-layers"));
         else if (a == "--modal-max-modes") modalMaxModes = std::stoi(value("--modal-max-modes"));
+        else if (a == "--modal-max-frequency-hz") modalMaxFrequencyHz = std::stod(value("--modal-max-frequency-hz"));
         else if (a == "--normalization") normalizationMode = value("--normalization");
         else if (a == "--strike-azimuth-deg") strikeAzimuthDeg = std::stod(value("--strike-azimuth-deg"));
         else if (a == "--listener-polar-deg") listenerPolarDeg = std::stod(value("--listener-polar-deg"));
@@ -129,6 +202,10 @@ int command_synthesize_contact(int argc, char* argv[]) {
         else if (a == "--hertz-stiffness") hertzStiffness = std::stod(value("--hertz-stiffness"));
         else if (a == "--contact-step") contactStep = std::stod(value("--contact-step"));
         else if (a == "--contact-duration") contactDuration = std::stod(value("--contact-duration"));
+        else if (a == "--contact-patch-radius") contactPatchRadius = std::stod(value("--contact-patch-radius"));
+        else if (a == "--max-azimuthal-harmonic") maxAzimuthalHarmonic = std::stoi(value("--max-azimuthal-harmonic"));
+        else if (a == "--decay-model") decayModelName = value("--decay-model");
+        else if (a == "--loss-factor") structuralLossFactor = std::stod(value("--loss-factor"));
         else if (a.rfind("--", 0) == 0) { std::cerr << "Unknown option: " << a << "\n"; return 2; }
         else if (!geometrySet) { geometryFile = a; geometrySet = true; }
         else { std::cerr << "Unexpected argument: " << a << "\n"; return 2; }
@@ -143,7 +220,11 @@ int command_synthesize_contact(int argc, char* argv[]) {
         if (!std::isfinite(strikeHeight) || strikeHeight < 0.05 || strikeHeight > 0.98 ||
             !std::isfinite(t60) || t60 <= 0.0 || !std::isfinite(audioDuration) || audioDuration <= 0.1 ||
             sampleRate < 8000 || sampleRate > 192000 || meshNodes < 11 || meshNodes > 101 ||
-            modalMaxModes < 24 || modalMaxModes > 512 ||
+            meshThicknessLayers < 1 || meshThicknessLayers > 16 || modalMaxModes < 20 || modalMaxModes > 512 || maxAzimuthalHarmonic < 1 || maxAzimuthalHarmonic > 16 ||
+            !std::isfinite(contactPatchRadius) || contactPatchRadius <= 0.0 || contactPatchRadius > 0.10 ||
+            !std::isfinite(modalMaxFrequencyHz) || modalMaxFrequencyHz < 0.0 ||
+            !std::isfinite(structuralLossFactor) || structuralLossFactor <= 0.0 || structuralLossFactor >= 0.1 ||
+            (decayModelName != "fixed-t60" && decayModelName != "structural-loss") ||
             audioDuration * sampleRate > 10000000.0 ||
             !std::isfinite(strikeAzimuthDeg) || !std::isfinite(listenerPolarDeg) ||
             !std::isfinite(listenerAzimuthDeg) || listenerPolarDeg < 0.0 || listenerPolarDeg > 180.0)
@@ -151,9 +232,9 @@ int command_synthesize_contact(int argc, char* argv[]) {
 
         const BellGeometry geometry = loadBellGeometryJson(geometryFile);
         if (geometry.ellipticity < 0.999999)
-            throw std::runtime_error("synth-contact currently requires circular geometry (ellipticity=1); non-axisymmetric point strike is not represented by this solver");
+            throw std::runtime_error("synth-contact currently requires circular geometry (ellipticity=1)");
         BellMaterial material;
-        BellMeshConfig meshConfig; meshConfig.nNodes = meshNodes;
+        BellMeshConfig meshConfig; meshConfig.nNodes = meshNodes; meshConfig.thicknessLayers = meshThicknessLayers;
         BellGenerator generator(material, meshConfig);
         generator.setGeometry(geometry);
         GeometryValidationResult validation;
@@ -161,18 +242,23 @@ int command_synthesize_contact(int argc, char* argv[]) {
 
         const auto& profile = generator.getOuterProfile();
         if (profile.size() < 2) throw std::runtime_error("outer profile is incomplete");
-        BellMeshConfig directMeshConfig; directMeshConfig.nNodes = meshNodes;
+        BellMeshConfig directMeshConfig; directMeshConfig.nNodes = meshNodes; directMeshConfig.thicknessLayers = meshThicknessLayers;
         const auto directModel = FEM::make_cylindrical_bell_model(geometry, material, directMeshConfig);
         Excitation::MeridionalInfluence influence;
         FEM::CylindricalModalEvaluationConfig femConfig;
-        femConfig.harmonics = {0, 1, 2, 3};
+        femConfig.harmonics.clear();
+        for (int harmonic = 0; harmonic <= maxAzimuthalHarmonic; ++harmonic) femConfig.harmonics.push_back(harmonic);
         femConfig.angular_samples = 64;
-        femConfig.requested_modes = 24;
+        femConfig.requested_modes = 20;
         femConfig.max_iterations = 5000;
         femConfig.tolerance = 1.0e-6;
         femConfig.minimum_frequency_hz = 1.0;
         ModalData modalData;
-        const double requestedSynthesisCeilingHz = std::min(20000.0, 0.49 * sampleRate);
+        const double nyquistSafetyCeilingHz = std::min(20000.0, 0.49 * sampleRate);
+        const double requestedSynthesisCeilingHz = modalMaxFrequencyHz > 0.0
+            ? std::min(modalMaxFrequencyHz, nyquistSafetyCeilingHz)
+            : nyquistSafetyCeilingHz;
+        std::cout << "Modal frequency ceiling: " << requestedSynthesisCeilingHz << " Hz\n";
         AdaptiveModalReport modalBandReport;
         if (!evaluateAdaptiveModalBand(directModel, influence.make(directModel.mesh_si), femConfig,
                                        requestedSynthesisCeilingHz, modalMaxModes, modalData, modalBandReport))
@@ -183,14 +269,6 @@ int command_synthesize_contact(int argc, char* argv[]) {
         std::size_t strikeIndex = 0;
         for (std::size_t i = 1; i < profile.size(); ++i)
             if (std::abs(profile[i].z - targetZ) < std::abs(profile[strikeIndex].z - targetZ)) strikeIndex = i;
-        const std::size_t lo = strikeIndex == 0 ? 0 : strikeIndex - 1;
-        const std::size_t hi = std::min(strikeIndex + 1, profile.size() - 1);
-        const double dr = profile[hi].r - profile[lo].r;
-        const double dz = profile[hi].z - profile[lo].z;
-        const double tangentLength = std::hypot(dr, dz);
-        if (!(tangentLength > 0.0)) throw std::runtime_error("invalid strike surface tangent");
-        const double nr = dz / tangentLength, nz = -dr / tangentLength;
-
         const double strikeAzimuth = strikeAzimuthDeg * kPi / 180.0;
         const double listenerPolar = listenerPolarDeg * kPi / 180.0;
         const double listenerAzimuth = listenerAzimuthDeg * kPi / 180.0;
@@ -200,9 +278,7 @@ int command_synthesize_contact(int argc, char* argv[]) {
         for (const auto& m : modalData.modes) {
             if (m.outer_surface_harmonics.empty() || m.outer_surface_fourier_radial.size() != profile.size() * m.outer_surface_harmonics.size() ||
                 m.outer_surface_fourier_axial.size() != profile.size() * m.outer_surface_harmonics.size()) continue;
-            const double ur = fourierValue(m.outer_surface_fourier_radial, strikeIndex, profile.size(), m.outer_surface_harmonics, strikeAzimuth);
-            const double uz = fourierValue(m.outer_surface_fourier_axial, strikeIndex, profile.size(), m.outer_surface_harmonics, strikeAzimuth);
-            const double phiNormal = ur * nr + uz * nz;
+            const double phiNormal = finitePatchNormalCoupling(m, profile, strikeIndex, strikeAzimuth, contactPatchRadius);
             if (!std::isfinite(phiNormal) || std::abs(phiNormal) < 1.0e-14 || !(m.modal_mass > 0.0)) continue;
             // Direct cylindrical FEM uses SI geometry/material and mass-normalized modes.
             contactModes.push_back({m.frequency_hz, m.modal_mass, phiNormal});
@@ -244,10 +320,16 @@ int command_synthesize_contact(int argc, char* argv[]) {
         const double bellEnergyTransferFraction = impact.initial_energy_joules > 0.0
             ? bellModalEnergyAtRelease / impact.initial_energy_joules : 0.0;
 
+        const auto decayModel = decayModelName == "fixed-t60"
+            ? Excitation::ModalDecayModel::FixedT60
+            : Excitation::ModalDecayModel::StructuralLossFactor;
         std::vector<RenderMode> renderModes;
         renderModes.reserve(contactModes.size());
         for (std::size_t i = 0; i < contactModes.size(); ++i) {
-            const double alpha = std::log(1000.0) / t60;
+            Excitation::ModalDecayParameters decay;
+            if (!Excitation::calculateModalDecay(contactModes[i].frequency_hz, decayModel, t60, structuralLossFactor, decay))
+                throw std::runtime_error("invalid per-mode decay parameters");
+            const double alpha = decay.alpha_per_second;
             const double omega = modeOmega[i];
             const double wd2 = omega * omega - alpha * alpha;
             if (!(wd2 > 0.0)) continue;
@@ -259,7 +341,7 @@ int command_synthesize_contact(int argc, char* argv[]) {
 
         const std::size_t count = static_cast<std::size_t>(std::llround(audioDuration * sampleRate));
         std::vector<double> audio(count, 0.0);
-        const double releaseTime = static_cast<double>(release) * contactStep;
+        const double releaseTime = static_cast<double>(release) * impact.integration_step_seconds;
         double peak = 0.0;
         for (std::size_t n = 0; n < count; ++n) {
             const double t = static_cast<double>(n) / sampleRate;
@@ -295,12 +377,17 @@ int command_synthesize_contact(int argc, char* argv[]) {
                  << "Geometry: " << geometryFile << "\nMesh nodes: " << meshNodes << "\n"
                  << "Modes used: " << renderModes.size() << "\n"
                  << "Adaptive modal solves: " << modalBandReport.solve_count << "\n"
-                 << "Modal request at final solve: " << modalBandReport.requested_modes << "\n"
+                 << "Requested synthesis mode target: " << modalBandReport.requested_modes << "\n"
+                 << "FEM seed request: " << modalBandReport.fem_seed_modes << "\n"
+                 << "Modes returned by FEM: " << modalBandReport.returned_modes << "\n"
                  << "Maximum returned modal frequency Hz: " << modalBandReport.maximum_frequency_hz << "\n"
                  << "Requested synthesis ceiling Hz: " << requestedSynthesisCeilingHz << "\n"
                  << "Synthesis frequency band covered: " << (modalBandReport.frequency_ceiling_reached ? "yes" :
                      (modalBandReport.expansion_failed ? "no; further expansion failed, previous solution retained" : "no; modal cap reached")) << "\n"
                  << "Strike height fraction: " << strikeHeight << "\n"
+                 << "Finite contact patch Gaussian sigma m: " << contactPatchRadius << "\n"
+                 << "Maximum azimuthal harmonic order: " << maxAzimuthalHarmonic << "\n"
+                 << "Decay model: " << decayModelName << "\nStructural loss factor: " << structuralLossFactor << "\n"
                  << "Strike azimuth deg: " << strikeAzimuthDeg << "\nListener polar deg from bell axis: " << listenerPolarDeg
                  << "\nListener azimuth deg: " << listenerAzimuthDeg << "\n"
                  << "Striker mass kg: " << strikerMass << "\nStriker velocity m/s: " << strikerVelocity << "\n"
@@ -316,12 +403,82 @@ int command_synthesize_contact(int argc, char* argv[]) {
                  << "Contact energy relative error: " << impact.maximum_relative_energy_error << "\n"
                  << "T60 s: " << t60 << "\nSample rate Hz: " << sampleRate << "\n"
                  << "Output normalization: " << normalizationMode << (normalizationMode == "peak" ? " (peak 0.95; PCM16; absolute level removed)\n" : " (float32 raw proxy level; not calibrated SPL)\n")
-                 << "Excitation scope: full real Fourier basis m=0..3 evaluated at strike azimuth " << strikeAzimuthDeg << " deg\n"
+                 << "Excitation scope: full real Fourier basis m=0.." << maxAzimuthalHarmonic
+                 << " (cosine and sine components for m>0), evaluated at strike azimuth " << strikeAzimuthDeg << " deg\n"
                  << "Radiation: directional far-field surface integral at elevation " << listenerPolarDeg << " deg from bell axis, azimuth " << listenerAzimuthDeg << " deg; linear acoustic far-field approximation, not calibrated SPL\n"
                  << "Modal frequencies Hz:";
             for (const auto& m : modalData.modes) meta << " " << m.frequency_hz;
             meta << "\n";
         }
+        // Per-mode audit: energy at separation, peak modal displacement, and
+        // isolated acoustic RMS/peak contributions before global normalization.
+        std::filesystem::path csvPath(output);
+        csvPath.replace_extension(); csvPath += "_modal_audit.csv";
+        std::ofstream csv(csvPath);
+        if (csv) {
+            std::vector<double> modalReleaseEnergy(contactModes.size(), 0.0);
+            std::vector<int> frequencyGroup(contactModes.size(), -1);
+            std::vector<double> groupEnergy;
+            std::vector<std::size_t> groupMembers;
+            for (std::size_t i = 0; i < contactModes.size(); ++i) {
+                const double omega = 2.0 * kPi * contactModes[i].frequency_hz;
+                const double q = impact.modal_displacement[i][release];
+                const double v = impact.modal_velocity[i][release];
+                modalReleaseEnergy[i] = 0.5 * contactModes[i].modal_mass * (v*v + omega*omega*q*q);
+            }
+            for (std::size_t i = 0; i < contactModes.size(); ++i) {
+                if (frequencyGroup[i] >= 0) continue;
+                const int group = static_cast<int>(groupEnergy.size());
+                const double baseFrequency = contactModes[i].frequency_hz;
+                double sum = 0.0; std::size_t members = 0;
+                for (std::size_t j = 0; j < contactModes.size(); ++j) {
+                    const double relativeGap = std::abs(contactModes[j].frequency_hz - baseFrequency) / baseFrequency;
+                    if (frequencyGroup[j] < 0 && relativeGap <= 1.0e-3) {
+                        frequencyGroup[j] = group; sum += modalReleaseEnergy[j]; ++members;
+                    }
+                }
+                groupEnergy.push_back(sum); groupMembers.push_back(members);
+            }
+            csv << "mode,frequency_hz,frequency_group,group_member_count,modal_mass,contact_coupling,energy_at_release_j,energy_fraction,frequency_group_energy_j,frequency_group_energy_fraction,peak_abs_q,peak_abs_qdot,decay_alpha_per_s,isolated_acoustic_peak,isolated_acoustic_rms\n";
+            for (std::size_t i = 0; i < contactModes.size(); ++i) {
+                const double omega = 2.0 * kPi * contactModes[i].frequency_hz;
+                const double q = impact.modal_displacement[i][release];
+                const double v = impact.modal_velocity[i][release];
+                const double energy = modalReleaseEnergy[i];
+                const int group = frequencyGroup[i];
+                double peakQ = 0.0, peakV = 0.0;
+                for (double x : impact.modal_displacement[i]) peakQ = std::max(peakQ, std::abs(x));
+                for (double x : impact.modal_velocity[i]) peakV = std::max(peakV, std::abs(x));
+                Excitation::ModalDecayParameters decay;
+                Excitation::calculateModalDecay(contactModes[i].frequency_hz, decayModel, t60, structuralLossFactor, decay);
+                double aPeak = 0.0, aSquares = 0.0;
+                const auto rad = radiationCoefficients[i];
+                const double alpha = decay.alpha_per_second;
+                const double wd2 = omega*omega-alpha*alpha;
+                if (wd2 > 0.0 && std::abs(rad) >= 1.0e-18) {
+                    const double wd = std::sqrt(wd2);
+                    const double b = (v + alpha*q) / wd;
+                    for (std::size_t n = 0; n < count; ++n) {
+                        const double tau = static_cast<double>(n) / sampleRate;
+                        const auto qdd = std::complex<double>(q, -b) *
+                            std::exp(std::complex<double>(-alpha, wd) * tau) *
+                            std::pow(std::complex<double>(-alpha, wd), 2);
+                        const double pressure = std::real(rad * qdd);
+                        aPeak = std::max(aPeak, std::abs(pressure));
+                        aSquares += pressure * pressure;
+                    }
+                }
+                csv << i << ',' << contactModes[i].frequency_hz << ',' << group << ','
+                    << groupMembers[static_cast<std::size_t>(group)] << ',' << contactModes[i].modal_mass << ','
+                    << contactModes[i].mode_shape_at_contact << ',' << energy << ','
+                    << (bellModalEnergyAtRelease > 0.0 ? energy / bellModalEnergyAtRelease : 0.0) << ','
+                    << groupEnergy[static_cast<std::size_t>(group)] << ','
+                    << (bellModalEnergyAtRelease > 0.0 ? groupEnergy[static_cast<std::size_t>(group)] / bellModalEnergyAtRelease : 0.0) << ','
+                    << peakQ << ',' << peakV << ',' << decay.alpha_per_second << ',' << aPeak << ','
+                    << std::sqrt(aSquares / static_cast<double>(count)) << '\n';
+            }
+        }
+
         std::cout << std::fixed << std::setprecision(4)
                   << "Generated " << output << " | modes=" << renderModes.size()
                   << " | contact=" << impact.contact_duration_seconds << " s"
@@ -350,7 +507,7 @@ int command_synthesize_clapper(int argc, char* argv[]) {
     bool stereoOutput = false;
     std::string stereoRadiationModel = "far-field";
     std::string normalizationMode = "peak";
-    int sampleRate = 48000, meshNodes = 71, modalMaxModes = 192;
+    int sampleRate = 48000, meshNodes = 71, meshThicknessLayers = 1, modalMaxModes = 20;
     bool geometrySet = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -362,13 +519,14 @@ int command_synthesize_clapper(int argc, char* argv[]) {
             std::cout << "Usage: bell synth-clapper [geometry.json] [--output file.wav] [--clapper-mass kg] "
                          "[--clapper-inertia kg-m2] [--com-length m] [--tip-length m] [--tip-radius m] "
                          "[--pivot-z m] [--initial-angle-deg deg] [--initial-angular-velocity rad/s] "
-                         "[--contact-step s] [--impact-horizon s] [--modal-max-modes n] [--material-preset id] [--t60 s] [--decay-model fixed-t60|structural-loss] [--loss-factor eta] [--duration s] "
+                         "[--contact-step s] [--impact-horizon s] [--thickness-layers n] [--modal-max-modes n] [--material-preset id] [--t60 s] [--decay-model fixed-t60|structural-loss] [--loss-factor eta] [--duration s] "
                          "[--strike-azimuth-deg deg] [--listener-polar-deg deg] [--listener-azimuth-deg deg] [--stereo] [--stereo-radiation far-field|finite-distance] [--listener-distance m] [--ear-spacing m] [--head-yaw-deg deg] [--normalization peak|none]\n"
                          "Planar physical pendulum + internal spherical Hertz contact + Fourier FEM + far-field modal radiation.\n";
             return 0;
         } else if (a == "--output") output = value("--output");
         else if (a == "--workdir") workdir = value("--workdir");
         else if (a == "--mesh-nodes") meshNodes = std::stoi(value("--mesh-nodes"));
+        else if (a == "--thickness-layers") meshThicknessLayers = std::stoi(value("--thickness-layers"));
         else if (a == "--modal-max-modes") modalMaxModes = std::stoi(value("--modal-max-modes"));
         else if (a == "--normalization") normalizationMode = value("--normalization");
         else if (a == "--clapper-mass") clapperMass = std::stod(value("--clapper-mass"));
@@ -419,7 +577,7 @@ int command_synthesize_clapper(int argc, char* argv[]) {
             !std::isfinite(t60) || t60 <= 0.0 || (lossFactorOverride && !std::isfinite(structuralLossFactor)) ||
             !std::isfinite(audioDuration) || audioDuration <= 0.1 ||
             sampleRate < 8000 || sampleRate > 192000 || meshNodes < 11 || meshNodes > 101 ||
-            modalMaxModes < 24 || modalMaxModes > 512 ||
+            meshThicknessLayers < 1 || meshThicknessLayers > 16 || modalMaxModes < 20 || modalMaxModes > 512 ||
             audioDuration * sampleRate > 10000000.0 || !std::isfinite(strikeAzimuthDeg) ||
             !std::isfinite(listenerPolarDeg) || listenerPolarDeg < 0.0 || listenerPolarDeg > 180.0 ||
             !std::isfinite(listenerAzimuthDeg) || !std::isfinite(listenerDistance) || listenerDistance <= 0.25 ||
@@ -450,7 +608,7 @@ int command_synthesize_clapper(int argc, char* argv[]) {
         if (geometry.ellipticity < 0.999999)
             throw std::runtime_error("synth-clapper currently requires circular geometry; elliptical impact needs a 3D clapper path");
         BellMaterial material = materialPreset->material;
-        BellMeshConfig meshConfig; meshConfig.nNodes = meshNodes;
+        BellMeshConfig meshConfig; meshConfig.nNodes = meshNodes; meshConfig.thicknessLayers = meshThicknessLayers;
         BellGenerator generator(material, meshConfig);
         generator.setGeometry(geometry);
         GeometryValidationResult validation;
@@ -459,13 +617,13 @@ int command_synthesize_clapper(int argc, char* argv[]) {
         const auto& innerProfileMm = generator.getInnerProfile();
         if (innerProfileMm.size() < 3 || outerProfile.size() < 3) throw std::runtime_error("bell boundary profiles are incomplete");
 
-        BellMeshConfig directMeshConfig; directMeshConfig.nNodes = meshNodes;
+        BellMeshConfig directMeshConfig; directMeshConfig.nNodes = meshNodes; directMeshConfig.thicknessLayers = meshThicknessLayers;
         const auto directModel = FEM::make_cylindrical_bell_model(geometry, material, directMeshConfig);
         Excitation::MeridionalInfluence influence;
         FEM::CylindricalModalEvaluationConfig femConfig;
         femConfig.harmonics = {0, 1, 2, 3};
         femConfig.angular_samples = 64;
-        femConfig.requested_modes = 24;
+        femConfig.requested_modes = 20;
         femConfig.max_iterations = 5000;
         femConfig.tolerance = 1.0e-6;
         femConfig.minimum_frequency_hz = 1.0;
@@ -491,9 +649,13 @@ int command_synthesize_clapper(int argc, char* argv[]) {
 
         std::vector<Point2D> innerProfileSi = directModel.mesh_si.inner_profile;
         if (!std::isfinite(pivotZ)) pivotZ = innerProfileSi.front().z - 0.07;
-        const double effectiveModulus = 1.0 / ((1.0 - tipPoisson * tipPoisson) / tipYoung +
-            (1.0 - material.nu * material.nu) / directModel.young_modulus_pa);
-        if (!(hertzStiffness > 0.0)) hertzStiffness = (4.0 / 3.0) * effectiveModulus * std::sqrt(tipRadius);
+        double effectiveModulus = 0.0;
+        double derivedHertzStiffness = 0.0;
+        if (!Excitation::computeSphericalHertzStiffness(
+                tipYoung, tipPoisson, directModel.young_modulus_pa,
+                material.nu, tipRadius, derivedHertzStiffness, &effectiveModulus))
+            throw std::invalid_argument("invalid material or tip parameters for Hertz contact");
+        if (!(hertzStiffness > 0.0)) hertzStiffness = derivedHertzStiffness;
         if (!std::isfinite(hertzStiffness) || hertzStiffness <= 0.0)
             throw std::invalid_argument("Hertz stiffness must be positive");
         if (!(inertia > 0.0)) inertia = clapperMass * comLength * comLength;
@@ -701,7 +863,9 @@ int command_synthesize_clapper(int argc, char* argv[]) {
             meta << "BellOptimizer internal clapper physical-pendulum synthesis\n"
                  << "Geometry: " << geometryFile << "\nMesh nodes: " << meshNodes << "\nModes used: " << renderModes.size() << "\n"
                  << "Adaptive modal solves: " << modalBandReport.solve_count << "\n"
-                 << "Modal request at final solve: " << modalBandReport.requested_modes << "\n"
+                 << "Requested synthesis mode target: " << modalBandReport.requested_modes << "\n"
+                 << "FEM seed request: " << modalBandReport.fem_seed_modes << "\n"
+                 << "Modes returned by FEM: " << modalBandReport.returned_modes << "\n"
                  << "Maximum returned modal frequency Hz: " << modalBandReport.maximum_frequency_hz << "\n"
                  << "Maximum available modal frequency Hz: " << maximumAvailableModeFrequencyHz << "\n"
                  << "Requested synthesis ceiling Hz: " << requestedSynthesisCeilingHz << "\n"

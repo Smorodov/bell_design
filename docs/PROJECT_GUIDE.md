@@ -75,15 +75,37 @@ The generator uses a monotone shape-preserving meridian curve with clamped endpo
 
 ## 6. Structural, excitation and acoustic models
 
-Material is selected by preset name in the evolution configuration. `bell_bronze_reference` is an engineering reference (`E=11000 MPa`, `nu=0.34`, `rho=8.60e-9 tonne/mm^3`), not a certified composition. `bronze_aluminum_reference` is a mechanical reference. Chemical composition and foundry process are not modeled.
+Material is selected by preset name in the evolution configuration. `bell_bronze_reference` is a legacy BellOptimizer engineering parameter (`E=11000 MPa`, `nu=0.34`, `rho=8.60e-9 tonne/mm^3`) with unknown calibration provenance; it is not a certified composition or a verified universal bell-bronze property. `bronze_aluminum_reference` is a mechanical reference. Chemical composition and foundry process are not modeled.
 
 The default `frequency_profile` excitation influence is a simplified proxy. The `clapper_acoustic` path uses a planar physical pendulum, spherical Hertz contact and modal coupling. Its geometric similarity assumptions are a research model, not a universal scaling law for real clappers. Transfer fractions describe only the represented coupled model and omit unmodeled modes and several real-world loss mechanisms.
+
+
+### Optional suppression of unlisted acoustic modes
+
+The experimental `clapper_acoustic` objective can add a soft penalty for acoustic modal groups that are not named in the selected target profile. Configure it in the evolution JSON:
+
+```json
+"objective_model": "clapper_acoustic",
+"unwanted_mode_suppression": {
+  "enabled": true,
+  "weight": 0.25,
+  "relative_threshold": 0.05
+}
+```
+
+The protected set is assembled dynamically from `frequency_reference.mode`, every selector in `frequency_targets`, and both `mode` and `reference_mode` selectors in `amplitude_targets`. It is an exact set, not a fixed count or a contiguous prefix. Zero-weight selectors remain protected because they are explicitly listed, but they do not activate their corresponding frequency/amplitude constraint. Any selector outside the available modal basis is ignored only when its configured weight is zero; active out-of-range selectors remain invalid.
+
+For each unlisted degeneracy group, pressure amplitude is compared with the strongest explicitly configured group. Only the amount above `relative_threshold` is penalized. The RMS of these excesses is multiplied by `weight` and added to frequency and amplitude errors. RMS normalization keeps the penalty scale from growing simply because a candidate produced more computed modes. Degenerate pairs continue to use the existing root-sum-square group pressure, so the penalty does not depend on the arbitrary eigenvector basis inside a pair.
+
+The option is disabled by default and rejected for `frequency_profile`; it does not change existing production runs. `bells/evolution_orthodox_acoustic.json` is an explicit starting example. The default weight and threshold are tuning parameters, not experimentally calibrated perceptual constants.
 
 `synth-geometry` renders an axisymmetric modal preview. It is not an impact simulation. `synth-contact` uses a localized striker projection and Fourier-resolved cylindrical modes; `synth-clapper` simulates a pendulum/clapper impact. These are distinct paths and their WAV levels must not be compared as if they shared one calibrated source model.
 
 ## 7. Modal coverage and WAV normalization
 
-A fixed mode count does not represent a fixed absolute-frequency band when bell size changes. `synth-contact` and `synth-clapper` expand modal requests geometrically from an initial request of 24 up to `--modal-max-modes` (default 192; accepted range 24–512), stopping when the requested ceiling `min(20 kHz, 0.49 * sample_rate)` is covered, the cap is reached, or a larger solve fails. If expansion fails, the last successful lower-band result is retained and the metadata reports incomplete coverage. A cap hit is not evidence of a complete spectrum.
+See [Stage 37 — controlled physical modal count](STAGE37_CONTROLLED_MODAL_COUNT.md) for the rationale and boundary-pair rule.
+
+The default 20-mode cap keeps routine synthesis conservative; higher counts are opt-in diagnostics. The user-facing count is an upper target for modes supplied to synthesis. The cylindrical evaluator retains a 12-candidate physical guard window to avoid truncating Fourier eigenspaces; the synthesis command budgets that window inside the target and records the target, seed and actual returned count in metadata. Filtering can leave fewer usable modes than the target. Sparse eigensolver subspace oversampling is a separate internal convergence mechanism. See [Stage 37](STAGE37_CONTROLLED_MODAL_COUNT.md). A fixed mode count does not represent a fixed absolute-frequency band when bell size changes. `synth-contact` and `synth-clapper` expand modal requests geometrically from an initial request of 20 up to `--modal-max-modes` (default 20; accepted range 20–512), stopping when the requested ceiling `min(20 kHz, 0.49 * sample_rate)` is covered, the cap is reached, or a larger solve fails. If expansion fails, the last successful lower-band result is retained and the metadata reports incomplete coverage. A cap hit is not evidence of a complete spectrum.
 
 Both contact-driven renderers default to peak-normalized PCM16 for listening. `--normalization none` writes float32 WAV without peak gain normalization; the values preserve a relative pressure-proxy scale, not calibrated pascals or SPL. Room acoustics, microphone calibration and a validated receiver model are not included.
 
@@ -129,3 +151,12 @@ Bell geometry and meridional profile coordinates are stored in millimetres. Conv
 ## Clapper dynamics and physical scaling
 
 Clapper configuration values use SI units. The Hertz contact coefficient is expressed in N/m^(3/2), not N/m; see [Stage 32 clapper units and scaling](STAGE32_CLAPPER_DYNAMIC_UNITS_AND_SCALING.md) for the dimensional contract, similarity laws, and model limitations.
+
+## Physical model limitations
+
+The current structural/contact/acoustic assumptions and the most important unresolved physical uncertainties are summarized in [Stage 42 — physical and mathematical model audit](audits/STAGE42_PHYSICAL_MATHEMATICAL_MODEL_AUDIT.md). In particular, the default `bell_bronze_reference` modulus is 11 GPa. Stage43 confirms that unit conversion is correct but the parameter provenance is undocumented; published bell-bronze references are much higher. Treat 11 GPa as an unverified legacy engineering parameter, not a confirmed typo, and do not change it without calibration and accounting for previously optimized geometries.
+
+
+### Stage44 numerical correspondence note
+
+The Stage44 audit found that the legacy meridional axisymmetric FEM and the vector-Fourier FEM restricted to `m=0` agree to numerical precision on identical 11/15/31/51-node meshes (maximum relative frequency difference 5.1e-8). Mesh refinement remains relevant: the maximum first-eight-mode frequency change from 31 to 51 nodes is 2.82%. The contact sweep also shows that a 20-mode cap can leave a low spectral ceiling; see `docs/audits/STAGE44_AXISYMMETRIC_MESH_CORRESPONDENCE_AND_MODAL_SWEEP.md`. The uploaded 275.423 Hz contact metadata could not be reproduced from the Stage43 `best_geometry.json` snapshot, so its exact geometry and source revision must be supplied before attributing the difference to the solver.

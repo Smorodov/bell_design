@@ -94,7 +94,7 @@ These are scoped numerical results, not blanket physical validation.
 
 ## Stage 18 — adaptive absolute-frequency modal coverage
 
-The `synth-contact` and `synth-clapper` command paths now retry the direct cylindrical FEM solve with an increasing requested mode count (initial request 24, doubling to the configured `--modal-max-modes` cap; default 192). Expansion stops when the returned spectrum reaches `min(20000 Hz, 0.49 * sample rate)`, the cap is reached, or a larger solve fails. A failed expansion retains the last successful result and is reported in metadata. This is a practical coverage mechanism, not a guarantee that every mode below the ceiling has been found: completeness still depends on mesh resolution, solver convergence and harmonic truncation.
+The `synth-contact` and `synth-clapper` command paths now retry the direct cylindrical FEM solve with an increasing requested mode count (initial request 20, doubling to the configured `--modal-max-modes` cap; default 20). Expansion stops when the returned spectrum reaches `min(20000 Hz, 0.49 * sample rate)`, the cap is reached, or a larger solve fails. A failed expansion retains the last successful result and is reported in metadata. This is a practical coverage mechanism, not a guarantee that every mode below the ceiling has been found: completeness still depends on mesh resolution, solver convergence and harmonic truncation.
 
 Focused Stage 18 verification: GCC 14.2 Release C++17 build of `bell`, `physical_modal_selection_contract`, `clapper_scaling_contract`, and `clapper_scale_energy_audit`; the three focused tests passed. CLI help was checked for both synthesis commands. A full CTest run, full scale sweep using the adaptive path, Windows/MSYS2 validation, measured SPL calibration and physical modal-family purity validation remain outstanding.
 
@@ -122,3 +122,10 @@ Detailed evidence, tables, limitations and reproduction details are in
 
 
 - `unit_conversion_contract`: shared millimetre/metre conversion behavior.
+
+## Stage 42 — physical and mathematical model audit (2026-12-19)
+
+A source-level audit found that the default `bell_bronze_reference` Young's modulus is 11 GPa, materially below published bell-bronze examples around 86.7–117 GPa. This is an unresolved provenance issue with potentially order-one impact on absolute frequencies and Hertz contact stiffness. No preset was changed because existing optimized profiles may have compensated for the value. The audit also documents the absence of a physical suspension boundary, thin-wall Q4 limitations, reduced scalar Hertz contact, and the lack of coupled acoustic radiation damping. See `docs/audits/STAGE42_PHYSICAL_MATHEMATICAL_MODEL_AUDIT.md`. No new test or mesh-convergence campaign was run, and no production behavior changed.
+
+
+Stage43 clarified the Stage42 material-modulus finding: 11,000 MPa is an intentional literal preset value and the MPa-to-Pa conversion is correct. Its physical/calibration provenance is not documented, so it is an unverified legacy engineering parameter rather than a confirmed decimal-place error. No material value or production behavior was changed. See `docs/audits/STAGE43_MATERIAL_PARAMETER_PROVENANCE_AND_CALIBRATION.md`.

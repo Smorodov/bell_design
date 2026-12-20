@@ -1,0 +1,20 @@
+{
+    "error": 0.0456749,
+    "objective_model": "frequency_profile",
+    "frequency_reference_mode_index": 1,
+    "frequencies": {
+        "hum": 550.565,
+        "prime": 880,
+        "tertia": 1085.1,
+        "quinta": 1424.7,
+        "nominal": 1857.31
+    },
+    "geometry": {
+        "H": 413.362,
+        "R_mouth": 268.235,
+        "r_knots": [0, 0.308479, 0.389179, 0.430131, 0.49745, 0.49755, 0.822797, 0.913866, 1],
+        "t_bottom": 19.8345,
+        "t_top": 6.39572,
+        "ellipticity": 1
+    }
+}

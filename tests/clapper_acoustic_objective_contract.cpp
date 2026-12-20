@@ -77,6 +77,40 @@ int main() {
         return 4;
     }
 
+    // Suppression protects the exact sparse selector set, not a fixed prefix.
+    // A zero-weight selector remains explicitly listed (protected) without
+    // becoming an active frequency constraint.
+    compact.frequency_targets.push_back({1, 1.0, 0.0, "listed_but_inactive"});
+    ModalSuppressionConfig suppression;
+    suppression.enabled = true;
+    suppression.weight = 2.0;
+    suppression.relative_threshold = 0.1;
+    if (!evaluateClapperAcousticObjective(state, compact, result, suppression) ||
+        std::abs(result.frequency_error) > 1.0e-12 ||
+        std::abs(result.unwanted_mode_error - 0.6) > 1.0e-12 ||
+        std::abs(result.total_error - 0.6) > 1.0e-12) {
+        std::cerr << "unlisted sparse modal groups should be softly penalized while configured groups are protected\n";
+        return 6;
+    }
+
+    // A threshold above all unlisted relative amplitudes produces no penalty.
+    suppression.relative_threshold = 0.9;
+    if (!evaluateClapperAcousticObjective(state, compact, result, suppression) ||
+        result.unwanted_mode_error > 1.0e-12) {
+        std::cerr << "unwanted modes below the configured threshold should not be penalized\n";
+        return 7;
+    }
+
+    // Both ends of an explicitly configured amplitude relationship are
+    // protected even when its weight is zero (no amplitude constraint added).
+    compact.amplitude_targets.push_back({1, 3, 2.0, 0.0, "listed_amplitude_pair"});
+    suppression.relative_threshold = 0.1;
+    if (!evaluateClapperAcousticObjective(state, compact, result, suppression) ||
+        result.unwanted_mode_error > 1.0e-12 || result.total_error > 1.0e-12) {
+        std::cerr << "amplitude target and reference selectors should both be protected\n";
+        return 8;
+    }
+
     targets.frequency_targets.push_back({99, 3.0, 1.0, "out_of_range"});
     if (evaluateClapperAcousticObjective(state, targets, result)) {
         std::cerr << "out-of-range generic selector must be rejected\n";

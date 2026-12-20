@@ -4,8 +4,8 @@
 
 namespace BellOptimizer::Excitation {
 
-// A single linear structural mode coupled to a unilateral point contact.
-// mode_shape_at_contact maps modal coordinate to displacement at the strike point.
+// A single linear structural mode coupled to a reciprocal distributed-contact coordinate.
+// mode_shape_at_contact maps modal coordinate to the normalized contact-patch average displacement.
 struct ContactModalMode {
     double frequency_hz = 0.0;
     double modal_mass = 0.0;
@@ -21,6 +21,7 @@ struct HammerContactConfig {
 };
 
 struct HammerContactResult {
+    double integration_step_seconds = 0.0;
     double initial_energy_joules = 0.0;
     double final_energy_joules = 0.0;
     double maximum_relative_energy_error = 0.0;
@@ -34,9 +35,9 @@ struct HammerContactResult {
     std::vector<std::vector<double>> modal_velocity;
 };
 
-// Conservative Hertz point contact (F=k*delta^(3/2), delta>0), coupled to
-// undamped linear modes and a freely moving striker. No acoustic radiation,
-// contact damping, plasticity, or finite contact-patch model is implied.
+// Conservative Hertz contact (F=k*delta^(3/2), delta>0), coupled to undamped
+// linear modes and a freely moving striker. Spatial patch averaging is encoded
+// in each mode coupling coefficient; this is not a full nonlinear contact FEM.
 bool simulateHertzHammerContact(const HammerContactConfig& config,
                                 const std::vector<ContactModalMode>& modes,
                                 HammerContactResult& result);

@@ -1,4 +1,44 @@
+## Stage44 — axisymmetric solver correspondence and small-mesh modal sweep (2026-12-19)
+- Added a focused audit comparing the legacy meridional axisymmetric FEM with the vector-Fourier FEM restricted to `m=0` on 11, 15, 31, and 51-node meshes.
+- The maximum same-mesh relative frequency difference across eight modes and four meshes is 5.1e-8; the two axisymmetric formulations agree to numerical precision.
+- Recorded mesh sensitivity: maximum change among the first eight frequencies is 10.53% from 15 to 31 nodes and 2.82% from 31 to 51 nodes.
+- Ran four contact-modal experiments on the Stage43 reference geometry. Raising the modal cap from 20 to 40 at 11 nodes increases the returned ceiling from 661 Hz to 1.37 kHz and materially changes energy transfer and raw acoustic output.
+- The uploaded 275.423 Hz metadata result is not reproducible from the Stage43 `best_geometry.json` snapshot (same 31-node/cap-20 run returns 649.144 Hz); the exact geometry and source revision for that upload remain required.
+- No production FEM, contact, material, or synthesis defaults changed. No full CTest, Windows build, or independent 3-D CalculiX run was performed.
+
+## Stage43 — material parameter provenance clarification (2026-12-19)
+- Traced the 11,000 MPa default: source literal and unit conversions are consistent; no documented calibration rationale was found.
+- Reclassified the value as an unverified legacy engineering parameter, not a confirmed decimal-place/unit bug.
+- Added analytical frequency and Hertz reduced-modulus sensitivity estimates and a restrained calibration recommendation.
+- No production code, material preset, geometry, modal cap, synthesis default, or test configuration changed.
+
 # Changelog
+
+## 1.2.185 — Stage 38 through-thickness Q4 convergence audit (2026-12-18)
+
+- Extended the fixed-geometry thickness refinement diagnostic from 1–4 to 1–6 bilinear axisymmetric meridional Q4 layers.
+- Kept the outer/inner boundaries and 31 profile stations fixed; only intermediate through-thickness nodes and element count change.
+- Stored the generated per-mode CSV and summary under `research/stage38_thickness_audit/`.
+- On this geometry, the first frequency changes from 433.5363 Hz (1 layer) to 418.3923 Hz (6 layers); the 5-to-6-layer change across modes 1–10 is at most 0.1127%, with minimum absolute shape correlation 0.9999776. The 1-to-2 refinement still shows a 19.74% maximum normalized shape error, confirming that one layer is not a safe assumption.
+- This is diagnostic only: production `BellGenerator` remains unchanged, profile-direction resolution remains fixed, and full mesh independence / independent 3-D validation are not established.
+- GNU C++ Release build succeeded for `thickness_mesh_convergence`, `cylindrical_internal_solver_compare`, `internal_fem_compare`, and `inner_normal_offset_contract`; three selected CTests passed (`thickness_mesh_convergence`, `cylindrical_internal_solver_compare`, `inner_normal_offset_contract`). `internal_fem_compare` was built but not run by the selected CTest expression. Full CTest and Windows/MSYS2 were not run.
+
+## 1.2.185 — Stage 34 configuration-driven unlisted modal suppression (2026-12-18)
+
+- Added an optional soft penalty for acoustic modal groups not explicitly selected by the target profile.
+- Derives the protected set from the reference mode, every frequency target, and both selectors of every amplitude target; supports sparse selector sets and arbitrary target counts without a hard-coded mode count.
+- Zero-weight selectors remain protected but do not activate their target constraints. Degenerate modal groups retain their root-sum-square pressure treatment.
+- Added an RMS hinge penalty controlled by `unwanted_mode_suppression.enabled`, `weight`, and `relative_threshold`; disabled by default and restricted to the experimental `clapper_acoustic` objective.
+- Added `bells/evolution_orthodox_acoustic.json` as an explicit opt-in example and documented the behavior and limitations.
+- Targeted GNU C++ build succeeded; three targeted CTests passed. Full CTest, production optimization, and Windows/MSYS2 validation were not run.
+
+## 1.2.185 — Stage 33 shared Hertz-contact material law (2026-12-18)
+
+- Added one shared spherical Hertz coefficient helper with explicit SI input/output units and finite/range validation.
+- Reused the helper in both geometrically scaled clapper setup and `synth-contact` default material-based contact setup, removing duplicated effective-modulus calculations.
+- Extended the clapper scaling contract to verify the shared calculation against an independent reference and reject invalid Poisson ratios.
+- Explicit user-supplied `--hertz-stiffness` remains supported; this stage does not alter the contact force law, damping assumptions, impact energy, or scaling exponents.
+- Validation is limited to the targeted build/tests; full CTest and Windows/MSYS2 remain outstanding.
 
 ## 1.2.185 — Stage 31 material-unit contract (2026-12-18)
 
@@ -138,6 +178,23 @@
 - No production FEM, clapper, acoustic-kernel or optimizer-objective equations changed.
 
 # Changelog
+
+## 1.2.185 — Stage 38 through-thickness Q4 convergence audit (2026-12-18)
+
+- Extended the fixed-geometry thickness refinement diagnostic from 1–4 to 1–6 bilinear axisymmetric meridional Q4 layers.
+- Kept the outer/inner boundaries and 31 profile stations fixed; only intermediate through-thickness nodes and element count change.
+- Stored the generated per-mode CSV and summary under `research/stage38_thickness_audit/`.
+- On this geometry, the first frequency changes from 433.5363 Hz (1 layer) to 418.3923 Hz (6 layers); the 5-to-6-layer change across modes 1–10 is at most 0.1127%, with minimum absolute shape correlation 0.9999776. The 1-to-2 refinement still shows a 19.74% maximum normalized shape error, confirming that one layer is not a safe assumption.
+- This is diagnostic only: production `BellGenerator` remains unchanged, profile-direction resolution remains fixed, and full mesh independence / independent 3-D validation are not established.
+- GNU C++ Release build succeeded for `thickness_mesh_convergence`, `cylindrical_internal_solver_compare`, `internal_fem_compare`, and `inner_normal_offset_contract`; three selected CTests passed (`thickness_mesh_convergence`, `cylindrical_internal_solver_compare`, `inner_normal_offset_contract`). `internal_fem_compare` was built but not run by the selected CTest expression. Full CTest and Windows/MSYS2 were not run.
+
+## 1.2.185 — Stage 33 shared Hertz-contact material law (2026-12-18)
+
+- Added one shared spherical Hertz coefficient helper with explicit SI input/output units and finite/range validation.
+- Reused the helper in both geometrically scaled clapper setup and `synth-contact` default material-based contact setup, removing duplicated effective-modulus calculations.
+- Extended the clapper scaling contract to verify the shared calculation against an independent reference and reject invalid Poisson ratios.
+- Explicit user-supplied `--hertz-stiffness` remains supported; this stage does not alter the contact force law, damping assumptions, impact energy, or scaling exponents.
+- Validation is limited to the targeted build/tests; full CTest and Windows/MSYS2 remain outstanding.
 
 ## 1.2.185 — Stage 31 material-unit contract (2026-12-18)
 
@@ -344,3 +401,62 @@ Earlier releases introduced the internal sparse eigensolver, cylindrical Q4 vect
 - Extended the scaling contract to check time-step/duration scaling and independently verify the Hertz effective-modulus expression after MPa-to-Pa conversion.
 - Added a focused note describing similarity laws and their physical limitations.
 - No contact equations, material presets, optimizer objectives, or calibration claims were changed.
+
+## Stage 35 — hammer modal-spectrum audit (2026-12-18)
+
+- Replaced point strike modal coupling in `synth-contact` with reciprocal Gaussian finite-area patch averaging (`--contact-patch-radius`).
+- Made azimuthal Fourier order configurable (`--max-azimuthal-harmonic`, default 8; cosine and sine subspaces included).
+- Added selectable per-mode fixed-T60 / structural-loss decay for `synth-contact`.
+- Added per-mode energy, displacement, velocity and directional acoustic-proxy CSV diagnostics.
+- Corrected hammer release timestamp to use the actual RK4 integration step.
+- Added an integration-step contract assertion and Stage35 audit documentation.
+
+## Stage 36 — contact-spectrum convergence audit
+
+- Audited two reproducible contact-synthesis runs at 11 and 17 meridional mesh nodes; documented several-percent frequency shifts and incomplete modal-band coverage.
+- Preserved per-mode CSV, metadata and raw preview WAVs for both runs under `examples/stage36_convergence_audit/`.
+- Corrected contact metadata to report the configured Fourier range `m=0..N` and both real cosine/sine components, instead of the stale hard-coded `m=0..3` claim.
+- Explicitly documented that the archived best geometry is nominally 864 Hz, not a verified `orthodox_880` solution, and that the full patch/harmonic/mesh sensitivity matrix remains incomplete.
+
+## Stage39 — production through-thickness mesh support
+
+- Added `BellMeshConfig::thicknessLayers` (default `1`, preserving the historical production mesh) and generated structured Q4 rows from the outer wall to the inner wall.
+- Added explicit zero-based outer/inner boundary-node maps to `BellMeshData`; both axisymmetric and cylindrical modal exporters now read the physical boundary rows through these maps. Legacy hand-built two-row meshes without maps retain their previous interpretation.
+- Added `--thickness-layers` to `synth-contact` and `synth-clapper` (accepted range 1–16); both the axisymmetric mesh and cylindrical vector-FEM mesh receive the same setting.
+- Extended the inner-surface modal export contract to a three-layer production mesh and extended the thickness convergence diagnostic to carry explicit boundary maps.
+- This stage enables controlled multilayer production runs but does not promote a layer count as the universal default. Stage38 convergence was thickness-only on one profile resolution and one geometry; full production promotion still requires profile refinement and independent 3D validation.
+
+## Stage40 — FEM rotation-axis audit
+- Audited the meridional FEM coordinate convention: `r` is radial distance and `z` is the rotation/axial axis; cylindrical integration and axis regularity use the same convention.
+- Added `fem_rotation_axis_contract`, covering crown-on-axis placement, nonnegative radii, positive Q4 Jacobians, and revolution-coordinate invariants on a six-layer mesh.
+- Targeted CTest: `fem_rotation_axis_contract` passed (1/1). No production coordinate or solver behaviour changed.
+
+## Stage 41 — modal amplitude sensitivity audit (2026-12-19)
+
+- Added a bounded diagnostic audit of strike-patch sensitivity and its implications for modal amplitudes.
+- Retained four completed `synth-contact` runs with WAV, metadata, and per-mode audit CSV outputs.
+- Documented that the 11-node patch sweep changes represented bell-energy transfer and leading modal-group energy share while frequencies remain unchanged; results are normalized within a truncated 14-mode set.
+- Recorded the incomplete wider mesh matrix and the limitations of interpreting high-mode amplitudes without mesh/family convergence and calibrated contact data.
+- No production solver, mesh, modal cap, contact, damping, or synthesis defaults changed.
+
+## Stage 41 — modal amplitude sensitivity audit (2026-12-19)
+
+- Added a bounded diagnostic audit of strike-patch sensitivity and its implications for modal amplitudes.
+- Retained four completed `synth-contact` runs with WAV, metadata, and per-mode audit CSV outputs.
+- Documented that the 11-node patch sweep changes represented bell-energy transfer and leading modal-group energy share while frequencies remain unchanged; results are normalized within a truncated 14-mode set.
+- Recorded the incomplete wider mesh matrix and the limitations of interpreting high-mode amplitudes without mesh/family convergence and calibrated contact data.
+- No production solver, mesh, modal cap, contact, damping, or synthesis defaults changed.
+
+## Stage 42 — physical and mathematical model audit (2026-12-19)
+
+- Added a focused audit of model assumptions, physical parameter plausibility, structural support, Q4 thin-wall behavior, reduced Hertz impact, damping/radiation coupling, and interpretation of numerical error indicators.
+- Flagged the default bell-bronze Young's modulus (11 GPa) as a high-priority provenance discrepancy against published bell-bronze references (~86.7–117 GPa); no preset was changed because existing optimized geometries may compensate for the legacy value.
+- Confirmed that the modal solve models axis regularity but has no explicit physical suspension/support boundary; this is documented as a limitation rather than silently replaced by an assumed clamp.
+- No production code, material values, modal cap, mesh defaults, contact law, or synthesis behavior changed.
+
+## Stage49 — 2026-12-19
+- Добавлен `--modal-max-frequency-hz` для управления верхней частотой модального диапазона в `synth-contact`.
+- Значение по умолчанию сохраняет прежний предел Nyquist/20 kHz.
+- Добавлен Python-сценарий частотного sweep по кратностям опорной частоты.
+- Добавлена русская инструкция с оговорками о геометриях, фиксированной сетке и некалиброванном raw-уровне.
+- C++ сборка и расчётные прогоны для Stage49 не выполнялись.

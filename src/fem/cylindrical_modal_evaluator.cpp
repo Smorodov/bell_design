@@ -24,7 +24,7 @@ bool evaluate_cylindrical_bell_modes(
     if (influence.radial.size() != model.mesh_si.nodes.size() ||
         influence.axial.size() != model.mesh_si.nodes.size()) return false;
     if (config.harmonics.empty() || config.harmonics.front() != 0 ||
-        config.requested_modes <= 0 || config.requested_modes > std::numeric_limits<int>::max() - 8 ||
+        config.requested_modes <= 0 || config.requested_modes > std::numeric_limits<int>::max() - 12 ||
         config.max_iterations <= 0 ||
         !(config.tolerance > 0.0) || !std::isfinite(config.tolerance) ||
         !(config.minimum_frequency_hz >= 0.0) || !std::isfinite(config.minimum_frequency_hz)) return false;
@@ -33,10 +33,10 @@ bool evaluate_cylindrical_bell_modes(
         model, config.harmonics, config.angular_samples);
     const auto axis_transform = make_cylindrical_axis_regularity_transform(
         model.mesh_si, system.dofs_per_node, config.harmonics);
-    // The free shell retains six rigid-body modes under exact axis regularity.
-    // Request one additional complete modal pair as well, so filtering the
-    // rigid modes or a frequency-cutoff boundary cannot split a circular pair.
-    const int solve_mode_count = config.requested_modes + 8;
+    // Keep a physical-mode surplus while filtering near-null eigenpairs and
+    // invalid modal-mass candidates. The global solver's sparse subspace
+    // oversampling is separate and remains internal to the eigensolver.
+    const int solve_mode_count = config.requested_modes + 12;
     const auto solved = solve_cylindrical_global_modes(
         system, axis_transform, solve_mode_count, config.max_iterations,
         config.tolerance, config.use_rcm_ordering);
@@ -116,17 +116,24 @@ bool evaluate_cylindrical_bell_modes(
             mode.nodal_radial[node] = phi[base + 0u * basis_count + 0u] * norm;
             mode.nodal_axial[node] = phi[base + 2u * basis_count + 0u] * norm;
         }
-        // The production BellGenerator mesh stores the outer profile first,
-        // followed by the inner profile. Export the actual outer-wall samples
-        // so shape-based modal continuation works on direct vector-FEM data
-        // (and can resample them when the profile mesh is refined).
-        const std::size_t outer_count = std::min(model.mesh_si.outer_profile.size(),
-                                                 model.mesh_si.nodes.size());
+        // Export actual physical outer-wall samples so shape-based modal
+        // continuation works on direct vector-FEM data, independently of the
+        // number of interior thickness rows.
+        std::vector<std::size_t> outer_boundary = model.mesh_si.outer_boundary_node_indices;
+        if (outer_boundary.empty()) {
+            const std::size_t legacy_count = std::min(model.mesh_si.outer_profile.size(),
+                                                      model.mesh_si.nodes.size());
+            outer_boundary.resize(legacy_count);
+            for (std::size_t k = 0; k < legacy_count; ++k) outer_boundary[k] = k;
+        }
+        const std::size_t outer_count = model.mesh_si.outer_profile.size();
+        if (outer_boundary.size() != outer_count) return false;
+        for (std::size_t node : outer_boundary) if (node >= model.mesh_si.nodes.size()) return false;
         mode.outer_surface_radial.resize(outer_count);
         mode.outer_surface_axial.resize(outer_count);
         for (std::size_t k = 0; k < outer_count; ++k) {
-            mode.outer_surface_radial[k] = mode.nodal_radial[k];
-            mode.outer_surface_axial[k] = mode.nodal_axial[k];
+            mode.outer_surface_radial[k] = mode.nodal_radial[outer_boundary[k]];
+            mode.outer_surface_axial[k] = mode.nodal_axial[outer_boundary[k]];
         }
         mode.outer_surface_harmonics.clear();
         for (int harmonic : config.harmonics) {
@@ -138,7 +145,7 @@ bool evaluate_cylindrical_bell_modes(
         mode.outer_surface_fourier_axial.resize(outer_count * basis_count, 0.0);
         for (std::size_t k = 0; k < outer_count; ++k) {
             for (std::size_t b = 0; b < basis_count; ++b) {
-                const std::size_t node_base = k * dpn;
+                const std::size_t node_base = outer_boundary[k] * dpn;
                 const std::size_t dst = k * basis_count + b;
                 mode.outer_surface_fourier_radial[dst] =
                     phi[node_base + 0u * basis_count + b] * norm;
@@ -149,13 +156,19 @@ bool evaluate_cylindrical_bell_modes(
             }
         }
 
-        // The production mesh stores the inner wall immediately after the outer
-        // wall. Export the true inner boundary DOFs rather than estimating them
-        // from thickness or offsetting the outer modal field.
-        const std::size_t inner_offset = outer_count;
-        const std::size_t available_inner = model.mesh_si.nodes.size() > inner_offset
-            ? model.mesh_si.nodes.size() - inner_offset : 0u;
-        const std::size_t inner_count = std::min(model.mesh_si.inner_profile.size(), available_inner);
+        // Use the explicit physical inner boundary map. Legacy hand-built meshes
+        // without maps retain the historical contiguous two-row interpretation.
+        std::vector<std::size_t> inner_boundary = model.mesh_si.inner_boundary_node_indices;
+        if (inner_boundary.empty()) {
+            const std::size_t available_inner = model.mesh_si.nodes.size() > outer_count
+                ? model.mesh_si.nodes.size() - outer_count : 0u;
+            const std::size_t legacy_count = std::min(model.mesh_si.inner_profile.size(), available_inner);
+            inner_boundary.resize(legacy_count);
+            for (std::size_t k = 0; k < legacy_count; ++k) inner_boundary[k] = outer_count + k;
+        }
+        const std::size_t inner_count = model.mesh_si.inner_profile.size();
+        if (inner_boundary.size() != inner_count) return false;
+        for (std::size_t node : inner_boundary) if (node >= model.mesh_si.nodes.size()) return false;
         mode.inner_surface_radial.resize(inner_count);
         mode.inner_surface_axial.resize(inner_count);
         mode.inner_surface_harmonics = mode.outer_surface_harmonics;
@@ -163,7 +176,7 @@ bool evaluate_cylindrical_bell_modes(
         mode.inner_surface_fourier_azimuthal.resize(inner_count * basis_count, 0.0);
         mode.inner_surface_fourier_axial.resize(inner_count * basis_count, 0.0);
         for (std::size_t k = 0; k < inner_count; ++k) {
-            const std::size_t node_base = (inner_offset + k) * dpn;
+            const std::size_t node_base = inner_boundary[k] * dpn;
             mode.inner_surface_radial[k] = phi[node_base + 0u * basis_count] * norm;
             mode.inner_surface_axial[k] = phi[node_base + 2u * basis_count] * norm;
             for (std::size_t b = 0; b < basis_count; ++b) {

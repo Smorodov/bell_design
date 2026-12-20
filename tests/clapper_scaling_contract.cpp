@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "excitation/clapper_dynamics.hpp"
+#include "excitation/hertz_contact.hpp"
 #include "core/bell_material.h"
 
 #include <cmath>
@@ -38,9 +39,20 @@ int main() {
     const double effectiveE = 1.0 / ((1.0 - scaling.tip_poisson * scaling.tip_poisson) / tipE +
                                      (1.0 - material.nu * material.nu) / bellE);
     const double expectedHertz = (4.0 / 3.0) * effectiveE * std::sqrt(one.tip_radius_m);
-    if (!close(one.hertz_stiffness_n_per_m_1_5, expectedHertz)) {
+    double sharedHertz = 0.0;
+    if (!computeSphericalHertzStiffness(tipE, scaling.tip_poisson, bellE,
+                                        material.nu, one.tip_radius_m, sharedHertz) ||
+        !close(sharedHertz, expectedHertz) ||
+        !close(one.hertz_stiffness_n_per_m_1_5, sharedHertz)) {
         std::cerr << "Hertz stiffness dimensional/unit contract mismatch\n";
         return 6;
+    }
+    double invalidHertz = 123.0;
+    if (computeSphericalHertzStiffness(tipE, 0.5, bellE, material.nu,
+                                       one.tip_radius_m, invalidHertz) ||
+        invalidHertz != 0.0) {
+        std::cerr << "invalid Hertz material parameters were accepted\n";
+        return 7;
     }
     if (makeScaledClapperDynamicsConfig(0.01, 0.0, scaling, material, small, nullptr)) {
         std::cerr << "unreasonable scale must be rejected\n";

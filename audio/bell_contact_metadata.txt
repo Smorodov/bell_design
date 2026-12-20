@@ -1,0 +1,38 @@
+BellOptimizer contact-driven modal audio
+Geometry: bells\best_geometry.json
+Mesh nodes: 71
+Modes used: 21
+Adaptive modal solves: 1
+Requested synthesis mode target: 20
+FEM seed request: 20
+Modes returned by FEM: 21
+Maximum returned modal frequency Hz: 334.211
+Requested synthesis ceiling Hz: 20000
+Synthesis frequency band covered: no; modal cap reached
+Strike height fraction: 0.72
+Finite contact patch Gaussian sigma m: 0.012
+Maximum azimuthal harmonic order: 8
+Decay model: fixed-t60
+Structural loss factor: 0.002
+Strike azimuth deg: 0
+Listener polar deg from bell axis: 30
+Listener azimuth deg: 0
+Striker mass kg: 0.045
+Striker velocity m/s: 1.2
+Hertz stiffness N/m^1.5: 2e+07
+Contact duration s: 0.00107591
+Peak force N: 184.224
+Initial striker energy J: 0.0324
+Bell modal energy at release J: 6.99571e-05
+Striker kinetic energy at release J: 0.03233
+Bell energy transfer fraction: 0.00215917
+Raw acoustic peak proxy: 0.392064
+Raw acoustic RMS proxy: 0.0547456
+Peak normalization gain: 2.42308
+Contact energy relative error: 1.36942e-08
+T60 s: 5
+Sample rate Hz: 48000
+Output normalization: peak (peak 0.95; PCM16; absolute level removed)
+Excitation scope: full real Fourier basis m=0..8 (cosine and sine components for m>0), evaluated at strike azimuth 0 deg
+Radiation: directional far-field surface integral at elevation 30 deg from bell axis, azimuth 0 deg; linear acoustic far-field approximation, not calibrated SPL
+Modal frequencies Hz: 47.1316 47.1316 82.6545 82.6545 108.894 108.894 145.836 145.836 219.749 219.749 224.499 224.499 254.753 279.031 279.031 305.242 305.242 316.933 316.933 334.211 334.211

@@ -25,6 +25,8 @@ bool makeLevel(const BellMeshData& base, int profile_nodes,
         base.inner_profile.size() != static_cast<size_t>(profile_nodes)) return false;
     out.mesh.outer_profile = base.outer_profile;
     out.mesh.inner_profile = base.inner_profile;
+    out.mesh.outer_boundary_node_indices.reserve(static_cast<size_t>(profile_nodes));
+    out.mesh.inner_boundary_node_indices.reserve(static_cast<size_t>(profile_nodes));
     out.mesh.total_arc_length = base.total_arc_length;
     out.mesh.min_thickness = base.min_thickness;
     out.mesh.max_thickness = base.max_thickness;
@@ -43,7 +45,10 @@ bool makeLevel(const BellMeshData& base, int profile_nodes,
             node.id = static_cast<int>(out.mesh.nodes.size()) + 1;
             node.r = o.r + a * (in.r - o.r);
             node.z = o.z + a * (in.z - o.z);
+            const size_t node_index = out.mesh.nodes.size();
             out.mesh.nodes.push_back(node);
+            if (layer == 0) out.mesh.outer_boundary_node_indices.push_back(node_index);
+            if (layer == layers) out.mesh.inner_boundary_node_indices.push_back(node_index);
         }
     }
     for (int layer = 0; layer < layers; ++layer) {
@@ -112,7 +117,7 @@ ShapeMetrics compareShape(const Level& a, const Level& b, int profile_nodes, siz
 int main(int argc, char** argv) {
     const std::filesystem::path out_path = argc > 1 ? argv[1] : "thickness_mesh_convergence.csv";
     constexpr int profile_nodes = 31;
-    const std::vector<int> layer_counts{1, 2, 3, 4};
+    const std::vector<int> layer_counts{1, 2, 3, 4, 5, 6};
     BellMaterial material;
     BellMeshConfig config; config.nNodes = profile_nodes;
     BellGenerator generator(material, config);
@@ -164,9 +169,12 @@ int main(int argc, char** argv) {
     std::ofstream summary(summary_path);
     if (!summary) { std::cerr << "Cannot write " << summary_path << '\n'; return 4; }
     summary << std::setprecision(12)
+            << "purpose=diagnostic_only_not_production_mesh_change\n"
+            << "element_family=bilinear_axisymmetric_meridional_Q4\n"
+            << "through_thickness_interpolation=linear_displacement_per_layer\n"
             << "geometry=corrected_inner_normal_offset\n"
             << "profile_nodes_fixed=" << profile_nodes << '\n'
-            << "thickness_layers_sequence=1,2,3,4\n"
+            << "thickness_layers_sequence=1,2,3,4,5,6\n"
             << "boundary_geometry=unchanged; internal_nodes_linearly_subdivide_corresponding_wall_segments\n"
             << "modes_compared=10\n"
             << "fundamental_frequency_hz_by_thickness_layers\n";
@@ -182,14 +190,14 @@ int main(int argc, char** argv) {
         last_max_shape_error = std::max(last_max_shape_error, shape.error);
         last_min_corr = std::min(last_min_corr, shape.correlation);
     }
-    summary << "\nfinal_adjacent_refinement=3_to_4_layers\n"
+    summary << "\nfinal_adjacent_refinement=5_to_6_layers\n"
             << "max_frequency_change_modes_1_to_10_percent=" << last_max_delta * 100.0 << '\n'
             << "min_absolute_shape_correlation_modes_1_to_10=" << last_min_corr << '\n'
             << "max_normalized_shape_l2_error_modes_1_to_10_percent=" << last_max_shape_error * 100.0 << '\n'
             << "all_adjacent_pairs_max_frequency_change_percent=" << global_max_delta * 100.0 << '\n'
             << "all_adjacent_pairs_min_absolute_shape_correlation=" << global_min_corr << '\n'
             << "all_adjacent_pairs_max_normalized_shape_l2_error_percent=" << global_max_shape_error * 100.0 << '\n'
-            << "limitation=profile_resolution_fixed_at_31; this isolates thickness refinement but does_not_establish_full_mesh_independence\n";
+            << "limitation=profile_resolution_fixed_at_31; thickness-only refinement diagnostic; does_not_establish_full_mesh_independence_or_validate_production_default\n";
     std::cout << "Max adjacent frequency change, modes 1-10: " << global_max_delta * 100.0 << "%\n"
               << "Min adjacent absolute shape correlation: " << global_min_corr << '\n'
               << "Max adjacent normalized shape L2 error: " << global_max_shape_error * 100.0 << "%\n"

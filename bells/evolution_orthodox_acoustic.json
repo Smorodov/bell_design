@@ -1,0 +1,20 @@
+{
+    "schema_version": 1,
+    "population_size": 50,
+    "generations": 50,
+    "num_elite": 10,
+    "mutation_probability": 0.1,
+    "mutation_strength": 0.05,
+    "num_knots": 9,
+    "seed_family": "orthodox",
+    "deterministic": true,
+    "seed": 20000219,
+    "material": "bell_bronze_reference",
+    "objective_model": "clapper_acoustic",
+    "optimize_ellipticity": false,
+    "unwanted_mode_suppression": {
+        "enabled": true,
+        "weight": 0.25,
+        "relative_threshold": 0.05
+    }
+}

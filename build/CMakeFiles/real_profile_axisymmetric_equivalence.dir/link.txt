@@ -1,0 +1,3 @@
+C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\real_profile_axisymmetric_equivalence.dir/objects.a
+C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\real_profile_axisymmetric_equivalence.dir/objects.a @CMakeFiles\real_profile_axisymmetric_equivalence.dir\objects1.rsp
+C:\msys64\ucrt64\bin\c++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\real_profile_axisymmetric_equivalence.dir/objects.a -Wl,--no-whole-archive -o real_profile_axisymmetric_equivalence.exe -Wl,--out-implib,libreal_profile_axisymmetric_equivalence.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\real_profile_axisymmetric_equivalence.dir\linkLibs.rsp
